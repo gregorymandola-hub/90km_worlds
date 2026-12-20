@@ -79,36 +79,41 @@ function terrainAt(x,z){
  if(!elevationPixels)return 0;
  const w=elevationPixels.width,h=elevationPixels.height;
  const u=clamp((x+HALF)/WORLD,0,1)*(w-1);
- const v=clamp((z+HALF)/WORLD,0,1)*(h-1);
+ // North-up raster: game Z increases north, image rows increase south.
+ const v=(1-clamp((z+HALF)/WORLD,0,1))*(h-1);
  const x0=Math.floor(u),z0=Math.floor(v),x1=Math.min(w-1,x0+1),z1=Math.min(h-1,z0+1);
  const fx=u-x0,fz=v-z0;
  const a=elevationPixels[z0*w+x0],b=elevationPixels[z0*w+x1];
  const c=elevationPixels[z1*w+x0],d=elevationPixels[z1*w+x1];
  const meters=(a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
- return meters*.035;
+ return meters*.18;
 }
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
 function biomeColor(x,z,h){
- if(h<-.2)return new THREE.Color(0x4385a3);
- if(h<.22)return new THREE.Color(0xc9b887).lerp(new THREE.Color(0x9eae79),smooth(-.2,.22,h));
- const m=moistureAt(x,z),grass=new THREE.Color(0x91ad68),forest=new THREE.Color(0x47784b),dry=new THREE.Color(0xb7a477),rock=new THREE.Color(0x929b96),snow=new THREE.Color(0xd9dedb);
- let color=grass.clone();
- color.lerp(forest,smooth(.43,.67,m)*.78);
- color.lerp(dry,smooth(.12,.30,1-m)*.35);
- color.lerp(rock,smooth(1.45,2.05,h)*.78);
- color.lerp(snow,smooth(2.05,2.65,h)*.72);
+ if(h<=0.001)return new THREE.Color(0x477f91);
+ const meters=h/.18;
+ if(meters<1.2)return new THREE.Color(0xc7b98f).lerp(new THREE.Color(0x9aab83),smooth(0,1.2,meters));
+ const m=moistureAt(x,z);
+ const low=new THREE.Color(0x8da77a),wet=new THREE.Color(0x718d68),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x9aaa72);
+ let color=low.clone();
+ color.lerp(wet,smooth(1.2,4.5,m)*.55);
+ color.lerp(pine,smooth(.48,.72,m)*.62);
+ color.lerp(upland,smooth(8,18,meters)*.38);
  return color;
 }
 function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometry?.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
 function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);let c=biomeColor(x,z,h);colors.push(c.r,c.g,c.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new THREE.Mesh(geo,mat);ground.add(mesh);makeWater();makeRivers();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated');}
-function makeWater(){const positions=[],step=.5;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){let h=terrainAt(x+step/2,z+step/2);if(h<-.15){let y=-.18;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));ground.add(mesh)}
+function makeWater(){const positions=[],step=.25;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){let h=terrainAt(x+step/2,z+step/2);if(h<=0.001){let y=-.035;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));ground.add(mesh)}
 async function makeRivers(){
   // River centerlines are queried from the USGS National Hydrography Dataset.
   // Keep perennial channels and named intermittent waterways; omit ephemeral drainage and tiny unnamed ditches.
   // This is real mapped hydrography for the Wilmington / Cape Fear region.
   const source="https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6/query";
-  const centerLon=-77.95, centerLat=34.195, kmLon=92.3, kmLat=111.2;
-  const bounds=JSON.stringify({xmin:-78.44,ymin:33.79,xmax:-77.46,ymax:34.60,spatialReference:{wkid:4326}});
+  const west=-78.56,east=-77.52,south=33.81,north=34.67;
+  const centerLon=(west+east)/2,centerLat=(south+north)/2;
+  const kmLon=WORLD/((east-west)*111.32*Math.cos(centerLat*Math.PI/180));
+  const kmLat=WORLD/((north-south)*111.32);
+  const bounds=JSON.stringify({xmin:west,ymin:south,xmax:east,ymax:north,spatialReference:{wkid:4326}});
   const riverMat=new THREE.MeshStandardMaterial({color:0x247d9c,roughness:.22,metalness:0,side:THREE.DoubleSide});
   const network=new THREE.Group();network.name="USGS National Hydrography Dataset rivers";ground.add(network);
   const params=new URLSearchParams({
@@ -154,7 +159,7 @@ async function makeRivers(){
       const paths=geom.type==="MultiLineString"?geom.coordinates:[geom.coordinates];
       const name=props.gnis_name||props.GNIS_NAME||"Unnamed stream";
       const length=Number(props.lengthkm??props.LENGTHKM??0);
-      const width=clamp(.035+Math.sqrt(Math.max(length,.02))*.012,.04,.16);
+      const width=clamp(.07+Math.sqrt(Math.max(length,.02))*.022,.08,.32);
       for(const path of paths){
         if(!path||path.length<2)continue;
         const pts=path.map(toWorld).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));
