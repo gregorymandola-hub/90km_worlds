@@ -30,32 +30,64 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
 function noise(x,z){let ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;fx=fx*fx*(3-2*fx);fz=fz*fz*(3-2*fz);let a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz}
 function fbm(x,z){let v=0,a=.55,f=1;for(let i=0;i<5;i++){v+=noise(x*f,z*f)*a;f*=2.03;a*=.5}return v}
-function terrainAt(x,z){const coastEdge=-34+(noise(x*.018+83,17)-.5)*8+(noise(x*.045+21,9)-.5)*2;const inland=smooth(-2.5,4.5,z-coastEdge);const broad=fbm(x*.012+31,z*.012-12);const rolling=fbm(x*.026+7,z*.026-19);const fine=fbm(x*.065-17,z*.065+29);const plains=.38+broad*.28+rolling*.12+fine*.035;const ridgeCenter=10+Math.sin(x*.035+seed*.001)*4+(noise(x*.012+seed*.002,4)-.5)*4;const ridgeDistance=Math.abs(z-ridgeCenter);const ridgeEnvelope=Math.exp(-(ridgeDistance*ridgeDistance)/(2*4.8*4.8));const ridgeVariation=.72+.28*fbm(x*.035+17,z*.025-9);const sideRangeCenter=27+Math.sin(x*.025+seed*.0017)*3;const sideDistance=Math.abs(z-sideRangeCenter);const sideEnvelope=Math.exp(-(sideDistance*sideDistance)/(2*3.2*3.2));const mountains=(ridgeEnvelope*1.25+sideEnvelope*.45)*ridgeVariation;const landHeight=plains+mountains;return -.42+(landHeight+.42)*inland}
-function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.72+fbm(x*.045+41,z*.045+13)*.28}
-function biomeColor(x,z,h){if(h<-.20)return new THREE.Color(0x477f9a);if(h<.30){const t=smooth(-.20,.30,h);return new THREE.Color(0x477f9a).lerp(new THREE.Color(0xc5b88b),t)}const m=moistureAt(x,z),temp=1-Math.abs(z)/105;const grass=new THREE.Color(0x91a96c),forest=new THREE.Color(0x527b4e),dry=new THREE.Color(0xb5a078),high=new THREE.Color(0x84918a),rock=new THREE.Color(0xb9c0bb);let color=grass.clone();color.lerp(forest,smooth(.48,.68,m)*.78);color.lerp(dry,smooth(.18,.34,1-m)*smooth(.35,.65,temp)*.55);color.lerp(high,smooth(1.05,1.55,h)*.72);color.lerp(rock,smooth(1.75,2.25,h)*.85);return color}
+function coastZ(x){const large=Math.sin(x*.075+seed*.0013)*4.2+Math.sin(x*.19+seed*.0021)*1.4;const bays=(noise(x*.035+seed*.001,11)-.5)*3.2;return -34+large+bays}
+function terrainAt(x,z){
+ const shore=coastZ(x);
+ const inland=smooth(shore-1.8,shore+3.8,z);
+ const continental=fbm(x*.012+31,z*.012-12);
+ const rolling=fbm(x*.027+7,z*.027-19);
+ const detail=fbm(x*.072-17,z*.072+29);
+ const plains=.72+(continental-.5)*.72+(rolling-.5)*.42+(detail-.5)*.12;
+ const rangeAxis=11+Math.sin(x*.035+seed*.001)*3.6+(noise(x*.018+seed*.002,4)-.5)*3;
+ const ridgeDist=Math.abs(z-rangeAxis);
+ const ridge=Math.exp(-(ridgeDist*ridgeDist)/(2*5.2*5.2));
+ const secondaryAxis=27+Math.sin(x*.027+seed*.0017)*3;
+ const secondaryDist=Math.abs(z-secondaryAxis);
+ const secondary=Math.exp(-(secondaryDist*secondaryDist)/(2*3.8*3.8));
+ const ridgeTexture=.82+.18*fbm(x*.045+17,z*.035-9);
+ const hills=(continental-.5)*.24+(rolling-.5)*.18;
+ const mountains=(ridge*1.05+secondary*.32)*ridgeTexture;
+ const land=Math.max(.22,plains+hills+mountains);
+ // The only below-sea-level terrain is the northern coastal shelf.
+ if(z<shore-1.8)return -.42;
+ return -.42+(land+.42)*inland;
+}
+function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
+function biomeColor(x,z,h){
+ if(h<-.2)return new THREE.Color(0x4385a3);
+ if(h<.22)return new THREE.Color(0xc9b887).lerp(new THREE.Color(0x9eae79),smooth(-.2,.22,h));
+ const m=moistureAt(x,z),grass=new THREE.Color(0x91ad68),forest=new THREE.Color(0x47784b),dry=new THREE.Color(0xb7a477),rock=new THREE.Color(0x929b96),snow=new THREE.Color(0xd9dedb);
+ let color=grass.clone();
+ color.lerp(forest,smooth(.43,.67,m)*.78);
+ color.lerp(dry,smooth(.12,.30,1-m)*.35);
+ color.lerp(rock,smooth(1.45,2.05,h)*.78);
+ color.lerp(snow,smooth(2.05,2.65,h)*.72);
+ return color;
+}
 function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometry?.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
 function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=Math.floor(Math.random()*999999);selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);let c=biomeColor(x,z,h);colors.push(c.r,c.g,c.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new THREE.Mesh(geo,mat);ground.add(mesh);makeWater();makeRivers();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated');}
 function makeWater(){const positions=[],step=.5;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){let h=terrainAt(x+step/2,z+step/2);if(h<-.15){let y=-.18;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));ground.add(mesh)}
 function makeRivers(){
- const mat=new THREE.MeshStandardMaterial({color:0x4b91ad,roughness:.32});
- // Start rivers in uplands and let them descend. Stop as soon as they reach a lake, sea, or coast.
+ const mat=new THREE.MeshStandardMaterial({color:0x397f9f,roughness:.28});
+ // Each river is routed from an inland upland to the northern shoreline.
  for(let r=0;r<3;r++){
-  let x=-30+r*25,z=-30+(r%2)*22;
-  let startH=terrainAt(x,z);
-  if(startH<2){for(let a=-18;a<=18;a+=3)for(let b=-18;b<=18;b+=3){let h=terrainAt(x+a,z+b);if(h>startH){x+=a;z+=b;startH=h}}}
-  if(startH<1.5)continue;
-  const pts=[new THREE.Vector3(x,startH+.1,z)];
-  let previous={x,z},visited=new Set();
-  for(let i=0;i<150;i++){
-   let here=terrainAt(x,z); if(here<.45)break;
-   let best=null,bestH=here;
-   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){if(!a&&!b)continue;let nx=x+a*.65,nz=z+b*.65,key=Math.round(nx*2)+','+Math.round(nz*2);if(visited.has(key))continue;let nh=terrainAt(nx,nz);if(nh<bestH-.015){bestH=nh;best={x:nx,z:nz,key}}}
-   if(!best)break;
-   x=best.x;z=best.z;visited.add(best.key);
-   pts.push(new THREE.Vector3(x,bestH+.1,z));
-   if(Math.abs(x)>44||Math.abs(z)>44)break;
+  const startX=-27+r*27+(noise(r*7+seed*.001,3)-.5)*7;
+  const startZ=27-(r%2)*5;
+  const endX=startX+(noise(r*13+seed*.002,8)-.5)*16;
+  const pts=[];
+  const steps=90;
+  for(let i=0;i<=steps;i++){
+   const t=i/steps;
+   const z=startZ+(coastZ(endX)-startZ)*t;
+   const bend=Math.sin(t*Math.PI*1.35+r*1.7)*2.6+Math.sin(t*Math.PI*3+r)*.8;
+   const x=startX+(endX-startX)*t+bend*Math.sin(Math.PI*t);
+   const groundH=terrainAt(x,z);
+   const y=i===steps?-.12:Math.max(.025,groundH+.025);
+   pts.push(new THREE.Vector3(x,y,z));
   }
-  if(pts.length>5){const curve=new THREE.CatmullRomCurve3(pts);ground.add(new THREE.Mesh(new THREE.TubeGeometry(curve,pts.length*3,.10,5,false),mat));}
+  const curve=new THREE.CatmullRomCurve3(pts);
+  const river=new THREE.Mesh(new THREE.TubeGeometry(curve,steps*2,.075,6,false),mat);
+  ground.add(river);
  }
 }
 function pickGround(ev){const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(ground.children,true);if(!hits.length)return;let p=hits[0].point;if(p.y<-.1){toast('Choose land rather than open water');return}selected={x:clamp(p.x,-44,44),z:clamp(p.z,-44,44),y:terrainAt(p.x,p.z)};showMarker();document.getElementById('hint').style.display='none';document.getElementById('found').disabled=!!settlement;let nearbyWater=0;for(let a=-3;a<=3;a+=1)for(let b=-3;b<=3;b+=1)if(terrainAt(p.x+a,p.z+b)<.2)nearbyWater++;let grade=selected.y>12?'Steep mountain terrain':selected.y>7?'Highland terrain':selected.y<.8?'Coastal or river lowland':'Open inland terrain';document.getElementById('selection').textContent=grade+' · '+selected.x.toFixed(1)+' km, '+selected.z.toFixed(1)+' km';document.getElementById('settlementinfo').textContent=(nearbyWater>7?'Good water access. ':'')+(selected.y>9?'Building here will be difficult. ':'')+'Found your first settlement at this location.'}
