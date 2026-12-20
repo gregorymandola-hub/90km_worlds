@@ -61,48 +61,29 @@ function riverDistance(x,z){
 }
 async function loadElevationGrid(){
  if(elevationPixels)return;
- // Request a fresh, full-resolution elevation raster from the official USGS 3DEP ImageServer.
- const bbox="170430.22441839712,3743944.9623689917,269099.9689062406,3842217.961497875";
- const url="https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?"+new URLSearchParams({
-  bbox,bboxSR:"26918",imageSR:"26918",size:"1024,1024",format:"tiff",pixelType:"F32",
-  noDataInterpretation:"esriNoDataMatchAny",interpolation:"RSP_BilinearInterpolation",f:"image"
- }).toString();
- const response=await fetch(url,{mode:"cors"});
- if(!response.ok)throw new Error("USGS 3DEP elevation request returned HTTP "+response.status);
- const buffer=await response.arrayBuffer();
- if(buffer.byteLength<128)throw new Error("USGS returned an invalid elevation raster");
- const view=new DataView(buffer);
- const little=view.getUint16(0,true)===0x4949;
- if(!little&&view.getUint16(0,false)!==0x4d4d)throw new Error("USGS raster is not a TIFF image");
- const u16=o=>view.getUint16(o,little),u32=o=>view.getUint32(o,little);
- if(u16(2)!==42)throw new Error("Unsupported TIFF format");
- const ifd=u32(4),count=u16(ifd),tags=new Map();
- for(let i=0;i<count;i++){
-  const p=ifd+2+i*12,tag=u16(p),type=u16(p+2),n=u32(p+4),value=p+8;
-  const size=type===3?2:type===4?4:0;
-  if(!size)continue;
-  const readAt=n===1?value:u32(value);
-  const vals=[];
-  for(let k=0;k<n;k++)vals.push(type===3?u16(readAt+k*size):u32(readAt+k*size));
-  tags.set(tag,vals);
+ // Load the bundled USGS-derived raster from the same GitHub Pages origin.
+ // This avoids mobile browser CORS and TIFF-decoder incompatibilities.
+ const response=await fetch("./data/cape_fear_elevation_128.b64",{cache:"force-cache"});
+ if(!response.ok)throw new Error("Bundled elevation grid unavailable ("+response.status+")");
+ const encoded=(await response.text()).trim();
+ if(encoded.length<1000)throw new Error("Bundled elevation grid is empty");
+ const image=new Image();
+ image.src="data:image/png;base64,"+encoded;
+ if(image.decode)await image.decode();
+ else await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("Elevation image could not be decoded"))});
+ const canvas=document.createElement("canvas");canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+ if(!canvas.width||!canvas.height)throw new Error("Elevation image has invalid dimensions");
+ const context=canvas.getContext("2d",{willReadFrequently:true});
+ context.drawImage(image,0,0);
+ const rgba=context.getImageData(0,0,canvas.width,canvas.height).data;
+ const values=new Float32Array(canvas.width*canvas.height);
+ for(let i=0,p=0;i<values.length;i++,p+=4){
+  const encodedHeight=(rgba[p]<<8)|rgba[p+1];
+  values[i]=(encodedHeight-32768)/10;
  }
- const scalar=(tag,def)=>tags.has(tag)?tags.get(tag)[0]:def;
- const w=scalar(256,1024),h=scalar(257,1024),bits=scalar(258,32),compression=scalar(259,1);
- const samples=scalar(277,1),sampleFormat=scalar(339,3),offsets=tags.get(273),byteCounts=tags.get(279);
- if(compression!==1||samples!==1||![16,32].includes(bits))throw new Error("Unsupported USGS TIFF encoding");
- const values=new Float32Array(w*h),bytes=bits/8;
- let pixel=0;
- for(let strip=0;strip<offsets.length;strip++){
-  const off=offsets[strip],n=Math.floor(byteCounts[strip]/bytes);
-  for(let k=0;k<n&&pixel<values.length;k++,pixel++){
-   const p=off+k*bytes;
-   values[pixel]=bits===32?(sampleFormat===3?view.getFloat32(p,little):view.getInt32(p,little)):view.getInt16(p,little);
-  }
- }
- if(pixel!==values.length)throw new Error("USGS TIFF raster is incomplete");
- for(let i=0;i<values.length;i++)if(!Number.isFinite(values[i])||values[i]<-10000)values[i]=0;
- values.width=w;values.height=h;elevationPixels=values;
- console.info("USGS 3DEP full-resolution elevation loaded",{width:w,height:h,bytes:buffer.byteLength});
+ values.width=canvas.width;values.height=canvas.height;
+ elevationPixels=values;
+ console.info("Bundled USGS-derived terrain loaded",{width:values.width,height:values.height});
 }
 function terrainAt(x,z){
  if(!elevationPixels)return 0;
@@ -225,7 +206,7 @@ function moveCamera(dt){
  }
 }
 renderer.domElement.addEventListener('pointerdown',e=>{renderer.domElement.focus();if(e.button===0)pickGround(e)});document.getElementById('found').onclick=foundSettlement;document.getElementById('pause').onclick=()=>{paused=!paused;document.getElementById('pause').textContent=paused?'Resume':'Pause'};document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.classList.toggle('primary',x===b));toast('Simulation speed '+speed+'×')});document.getElementById('reset').onclick=()=>{makeWorld();paused=true;document.getElementById('pause').textContent='Resume'};
-document.getElementById('loadHome').onclick=async()=>{const button=document.getElementById('loadHome');button.disabled=true;button.textContent='Loading USGS terrain…';try{await loadElevationGrid();document.getElementById('locationScreen').style.display='none';renderer.domElement.style.visibility='visible';makeWorld();document.getElementById('worldinfo').textContent='Real USGS 3DEP elevation for the Cape Fear region. Terrain heights are sampled from the scanned elevation grid.';toast('USGS Cape Fear terrain loaded')}catch(error){console.error(error);toast('Could not load USGS elevation data');button.disabled=false;button.textContent='Load Home Region'}};
+document.getElementById('loadHome').onclick=async()=>{const button=document.getElementById('loadHome');button.disabled=true;button.textContent='Loading USGS terrain…';try{await loadElevationGrid();document.getElementById('locationScreen').style.display='none';renderer.domElement.style.visibility='visible';makeWorld();document.getElementById('worldinfo').textContent='Real USGS 3DEP elevation for the Cape Fear region. Terrain heights are sampled from the scanned elevation grid.';toast('USGS Cape Fear terrain loaded')}catch(error){console.error('Cape Fear terrain load failed:',error);toast('Terrain load failed: '+(error&&error.message?error.message:'unknown error'));button.disabled=false;button.textContent='Load Home Region'}};
 renderer.domElement.style.visibility='hidden';
 
 function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-lastTick)/1000,.1);lastTick=t;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();renderer.render(scene,camera)}
