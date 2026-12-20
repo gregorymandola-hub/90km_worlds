@@ -61,19 +61,48 @@ function riverDistance(x,z){
 }
 async function loadElevationGrid(){
  if(elevationPixels)return;
- const encoded=await fetch("./data/cape_fear_elevation.b64").then(r=>{if(!r.ok)throw new Error("Elevation file unavailable ("+r.status+")");return r.text()});
- const img=new Image();
- img.src="data:image/png;base64,"+encoded.trim();
- await img.decode();
- const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
- const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
- const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data;
- elevationPixels=new Float32Array(canvas.width*canvas.height);
- for(let i=0,j=0;i<elevationPixels.length;i++,j+=4){
-  const encodedHeight=(rgba[j]<<8)|rgba[j+1];
-  elevationPixels[i]=(encodedHeight-32768)/10;
+ // Request a fresh, full-resolution elevation raster from the official USGS 3DEP ImageServer.
+ const bbox="170430.22441839712,3743944.9623689917,269099.9689062406,3842217.961497875";
+ const url="https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?"+new URLSearchParams({
+  bbox,bboxSR:"26918",imageSR:"26918",size:"1024,1024",format:"tiff",pixelType:"F32",
+  noDataInterpretation:"esriNoDataMatchAny",interpolation:"RSP_BilinearInterpolation",f:"image"
+ }).toString();
+ const response=await fetch(url,{mode:"cors"});
+ if(!response.ok)throw new Error("USGS 3DEP elevation request returned HTTP "+response.status);
+ const buffer=await response.arrayBuffer();
+ if(buffer.byteLength<128)throw new Error("USGS returned an invalid elevation raster");
+ const view=new DataView(buffer);
+ const little=view.getUint16(0,true)===0x4949;
+ if(!little&&view.getUint16(0,false)!==0x4d4d)throw new Error("USGS raster is not a TIFF image");
+ const u16=o=>view.getUint16(o,little),u32=o=>view.getUint32(o,little);
+ if(u16(2)!==42)throw new Error("Unsupported TIFF format");
+ const ifd=u32(4),count=u16(ifd),tags=new Map();
+ for(let i=0;i<count;i++){
+  const p=ifd+2+i*12,tag=u16(p),type=u16(p+2),n=u32(p+4),value=p+8;
+  const size=type===3?2:type===4?4:0;
+  if(!size)continue;
+  const readAt=n===1?value:u32(value);
+  const vals=[];
+  for(let k=0;k<n;k++)vals.push(type===3?u16(readAt+k*size):u32(readAt+k*size));
+  tags.set(tag,vals);
  }
- elevationPixels.width=canvas.width;elevationPixels.height=canvas.height;
+ const scalar=(tag,def)=>tags.has(tag)?tags.get(tag)[0]:def;
+ const w=scalar(256,1024),h=scalar(257,1024),bits=scalar(258,32),compression=scalar(259,1);
+ const samples=scalar(277,1),sampleFormat=scalar(339,3),offsets=tags.get(273),byteCounts=tags.get(279);
+ if(compression!==1||samples!==1||![16,32].includes(bits))throw new Error("Unsupported USGS TIFF encoding");
+ const values=new Float32Array(w*h),bytes=bits/8;
+ let pixel=0;
+ for(let strip=0;strip<offsets.length;strip++){
+  const off=offsets[strip],n=Math.floor(byteCounts[strip]/bytes);
+  for(let k=0;k<n&&pixel<values.length;k++,pixel++){
+   const p=off+k*bytes;
+   values[pixel]=bits===32?(sampleFormat===3?view.getFloat32(p,little):view.getInt32(p,little)):view.getInt16(p,little);
+  }
+ }
+ if(pixel!==values.length)throw new Error("USGS TIFF raster is incomplete");
+ for(let i=0;i<values.length;i++)if(!Number.isFinite(values[i])||values[i]<-10000)values[i]=0;
+ values.width=w;values.height=h;elevationPixels=values;
+ console.info("USGS 3DEP full-resolution elevation loaded",{width:w,height:h,bytes:buffer.byteLength});
 }
 function terrainAt(x,z){
  if(!elevationPixels)return 0;
