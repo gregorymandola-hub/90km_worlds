@@ -113,7 +113,7 @@ function makeRivers(){
     route.push([clamp(x,4,43),z]);
    }
   }
-  const last=route.length-1;route[last][1]=coastZ(route[last][0])-1.25;
+  const last=route.length-1;route[last][1]=coastZ(route[last][0])-2.8;
   const curve=addChannel(route,kind===0?.13:.10,kind===0?.72:.58,phase);
   // Tributaries are generated from separate upland catchments and terminate
   // exactly on the main channel, at varied angles and distances upstream.
