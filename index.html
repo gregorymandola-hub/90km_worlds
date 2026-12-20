@@ -97,7 +97,7 @@ function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);see
 function makeWater(){const positions=[],step=.5;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){let h=terrainAt(x+step/2,z+step/2);if(h<-.15){let y=-.18;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));ground.add(mesh)}
 async function makeRivers(){
   // River centerlines are queried from the USGS National Hydrography Dataset.
-  // Layer 6 is "Flowline - Large Scale"; FTYPE 460 is Stream/River.
+  // Layer 6 is "Flowline - Large Scale"; FCODE 46000/46003/46006 are perennial/intermittent stream and river features.
   // This is real mapped hydrography for the Wilmington / Cape Fear region.
   const source="https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6/query";
   const centerLon=-77.95, centerLat=34.195, kmLon=92.3, kmLat=111.2;
@@ -105,12 +105,12 @@ async function makeRivers(){
   const riverMat=new THREE.MeshStandardMaterial({color:0x247d9c,roughness:.22,metalness:0,side:THREE.DoubleSide});
   const network=new THREE.Group();network.name="USGS National Hydrography Dataset rivers";ground.add(network);
   const params=new URLSearchParams({
-    where:"ftype = 460",
+    where:"FCode IN (46000,46003,46006)",
     geometry:bounds,
     geometryType:"esriGeometryEnvelope",
     inSR:"4326",
     spatialRel:"esriSpatialRelIntersects",
-    outFields:"gnis_name,ftype,lengthkm,flowdir,innetwork,mainpath",
+    outFields:"GNIS_NAME,FCode,LengthKM,FlowDir,InNetwork,MainPath",
     returnGeometry:"true",
     returnZ:"false",
     returnM:"false",
