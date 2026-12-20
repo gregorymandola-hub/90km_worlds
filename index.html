@@ -10,7 +10,7 @@
 <body>
 <div id="brand"><span>90 × 90 KM CITY SANDBOX</span><strong>LIVING WORLD</strong></div>
 <div id="hud"><div class="chip" id="date">DAY 001 · YEAR 01</div><div class="chip" id="population">POPULATION 0</div><div class="chip" id="area">LAND 8,100 KM²</div></div>
-<div id="left" class="panel"><h2>WORLD OVERVIEW</h2><p id="worldinfo">A new, untouched landscape. Choose a place near fresh water or a coast to found your first settlement.</p><div id="legend"><div><i class="swatch" style="background:#c5b88b"></i>Beach</div><div><i class="swatch" style="background:#91a96c"></i>Grassland</div><div><i class="swatch" style="background:#527b4e"></i>Forest</div><div><i class="swatch" style="background:#b4a17b"></i>Drylands</div><div><i class="swatch" style="background:#718078"></i>Highlands</div><div><i class="swatch" style="background:#e1e5dc"></i>Mountain</div></div><p class="small">WASD to move · drag to orbit · scroll to zoom · right-click drag to pan</p></div>
+<div id="left" class="panel"><h2>WORLD OVERVIEW</h2><p id="worldinfo">A new, untouched landscape. Choose a place near fresh water or a coast to found your first settlement.</p><div id="legend"><div><i class="swatch" style="background:#c5b88b"></i>Beach</div><div><i class="swatch" style="background:#91a96c"></i>Grassland</div><div><i class="swatch" style="background:#527b4e"></i>Forest</div><div><i class="swatch" style="background:#b4a17b"></i>Drylands</div><div><i class="swatch" style="background:#718078"></i>Highlands</div><div><i class="swatch" style="background:#e1e5dc"></i>Mountain</div></div><p class="small">Click map to focus · WASD to move · drag to orbit · scroll to zoom · right-click drag to pan</p></div>
 <div id="right" class="panel"><h2>SETTLEMENT</h2><div id="selection">No settlement founded.</div><p id="settlementinfo">Click a suitable point on the map to place your first town center.</p><button id="found" class="primary" disabled>Found settlement here</button><p class="small">Your first settlement needs a location. Roads, homes, shops and services will grow over time.</p></div>
 <div id="bottom" class="panel"><button id="pause">Pause</button><button data-speed="1">1×</button><button data-speed="5">5×</button><button data-speed="20">20×</button><button id="reset">New world</button></div>
 <div id="hint"><strong>Start with an empty world</strong><span>Explore the terrain, then click a location to choose where your first settlement begins.</span></div><div id="toast"></div>
@@ -21,7 +21,7 @@ import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples
 const WORLD=90, HALF=WORLD/2, SEG=240;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb3bf);scene.fog=new THREE.Fog(0x9bb3bf,105,205);
 const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,500);camera.position.set(75,82,92);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;document.body.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','World map. Click to focus, then use WASD to move.');renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;document.body.appendChild(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=22;controls.maxDistance=190;
 scene.add(new THREE.HemisphereLight(0xe8f1e9,0x68705b,1.45));const sun=new THREE.DirectionalLight(0xfff1d6,2.0);sun.position.set(-45,85,35);scene.add(sun);
 const ground=new THREE.Group();scene.add(ground);const city=new THREE.Group();scene.add(city);const overlay=new THREE.Group();scene.add(overlay);
@@ -67,9 +67,9 @@ function addBuilding(){if(!settlement)return;let angle=hash(day+buildings.length
 function simulate(dt){if(!settlement)return;day+=dt;let growth=Math.max(0,Math.floor(day/12)-Math.floor((day-dt)/12));for(let i=0;i<growth;i++){population+=Math.max(2,Math.floor(population*.025));if(buildings.length<180)addBuilding()}let years=Math.floor(day/365)+1;settlement.level=population>5000?'City':population>1200?'Large town':population>250?'Town':'Hamlet';updateHUD()}
 function updateHUD(){document.getElementById('date').textContent='DAY '+String(Math.floor(day)).padStart(3,'0')+' · YEAR '+String(Math.floor((day-1)/365)+1).padStart(2,'0');document.getElementById('population').textContent='POPULATION '+population.toLocaleString();document.getElementById('area').textContent='LAND 8,100 KM²';if(settlement){document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;document.getElementById('settlementinfo').textContent=population.toLocaleString()+' residents · '+buildings.length+' structures · '+roads.length+' roads.'}}
 function toast(s){let el=document.getElementById('toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d'].includes(k)){keys.add(k);e.preventDefault()}});
-addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-addEventListener('blur',()=>keys.clear());
+document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d'].includes(k)){keys.add(k);e.preventDefault()}});
+document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>keys.clear());
 function moveCamera(dt){
  let forward=new THREE.Vector3(controls.target.x-camera.position.x,0,controls.target.z-camera.position.z).normalize();
  let right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
@@ -77,13 +77,13 @@ function moveCamera(dt){
  if(keys.has('w'))move.add(forward);if(keys.has('s'))move.sub(forward);
  if(keys.has('d'))move.add(right);if(keys.has('a'))move.sub(right);
  if(move.lengthSq()){
-  move.normalize().multiplyScalar(Math.max(8,camera.position.distanceTo(controls.target)*.22)*dt);
+  move.normalize().multiplyScalar(24*dt);
   const nx=clamp(controls.target.x+move.x,-43,43),nz=clamp(controls.target.z+move.z,-43,43);
   move.set(nx-controls.target.x,0,nz-controls.target.z);
   camera.position.add(move);controls.target.add(move);
  }
 }
-renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===0)pickGround(e)});document.getElementById('found').onclick=foundSettlement;document.getElementById('pause').onclick=()=>{paused=!paused;document.getElementById('pause').textContent=paused?'Resume':'Pause'};document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.classList.toggle('primary',x===b));toast('Simulation speed '+speed+'×')});document.getElementById('reset').onclick=()=>{makeWorld();paused=true;document.getElementById('pause').textContent='Resume'};
+renderer.domElement.addEventListener('pointerdown',e=>{renderer.domElement.focus();if(e.button===0)pickGround(e)});document.getElementById('found').onclick=foundSettlement;document.getElementById('pause').onclick=()=>{paused=!paused;document.getElementById('pause').textContent=paused?'Resume':'Pause'};document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.classList.toggle('primary',x===b));toast('Simulation speed '+speed+'×')});document.getElementById('reset').onclick=()=>{makeWorld();paused=true;document.getElementById('pause').textContent='Resume'};
 function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-lastTick)/1000,.1);lastTick=t;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();renderer.render(scene,camera)}makeWorld();requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
