@@ -111,27 +111,26 @@ function makeRivers(){
  function tributary(curve,t,sideSign,reach,phase){
   const join=pointAt(curve,t),tangent=curve.getTangent(t);
   const side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize().multiplyScalar(sideSign);
-  // A tributary begins well inland, wanders through its own shallow valley,
-  // then joins the trunk at an acute downstream angle. Its mouth overlaps
-  // the main channel so it reads as one connected drainage network.
+  // Tributaries are real secondary channels: longer, visibly meandering,
+  // broad enough to read at the normal camera distance, and tapered toward
+  // their headwaters. The final point overlaps the trunk to make a clean join.
   const source=new THREE.Vector3(
-   join.x+side.x*reach+Math.sin(phase)*1.5,0,
-   clamp(join.z-10-reach*.18,-43,42)
+   join.x+side.x*reach+Math.sin(phase)*2.0,0,
+   clamp(join.z-18-reach*.16,-43,42)
   );
-  const bendA=new THREE.Vector3(
-   join.x+side.x*reach*.82+Math.sin(phase+1.1)*2.2,0,
-   source.z+reach*.30
-  );
-  const bendB=new THREE.Vector3(
-   join.x+side.x*reach*.43+Math.sin(phase*1.7)*1.25,0,
-   join.z-3.0
-  );
-  const approach=new THREE.Vector3(
-   join.x-tangent.x*1.25+side.x*.35,0,
-   join.z-tangent.z*1.25
-  );
-  const route=[[source.x,source.z],[bendA.x,bendA.z],[bendB.x,bendB.z],[approach.x,approach.z],[join.x,join.z]];
-  ribbon(route,.045,.27,phase);
+  const route=[];
+  for(let i=0;i<=10;i++){
+   const u=i/10;
+   const along=source.clone().lerp(join,u);
+   const envelope=Math.sin(Math.PI*u);
+   const lateral=Math.sin(u* Math.PI*2.15+phase)*reach*.20*envelope
+     +Math.sin(u*Math.PI*5.1+phase*.7)*reach*.075*envelope;
+   along.addScaledVector(side,lateral);
+   if(i===9) along.addScaledVector(tangent,-1.0);
+   if(i===10) along.copy(join);
+   route.push([along.x,along.z]);
+  }
+  ribbon(route,.11,.38,phase);
  }
  // One permanent river system: a single western trunk with a broad,
  // asymmetric meander pattern and three smaller tributaries.
@@ -150,8 +149,8 @@ function makeRivers(){
   const mouthX=route[route.length-1][0];
   route[route.length-1][1]=coastZ(mouthX)+.65;
   const curve=ribbon(route,.035,.62,1.4);
-  tributary(curve,.34,1,10,1.1);
-  tributary(curve,.67,-1,13,2.4);
+  tributary(curve,.34,1,15,1.1);
+  tributary(curve,.67,-1,19,2.4);
  }
  makeMainRiver();
 }
