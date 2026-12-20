@@ -126,11 +126,10 @@ function makeRivers(){
    const lateral=Math.sin(u* Math.PI*2.15+phase)*reach*.20*envelope
      +Math.sin(u*Math.PI*5.1+phase*.7)*reach*.075*envelope;
    along.addScaledVector(side,lateral);
-   if(i===9) along.addScaledVector(tangent,-1.0);
    if(i===10) along.copy(join);
    route.push([along.x,along.z]);
   }
-  ribbon(route,.11,.38,phase);
+  ribbon(route,.16,.48,phase);
  }
  // One permanent river system: a single western trunk with a broad,
  // asymmetric meander pattern and three smaller tributaries.
