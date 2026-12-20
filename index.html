@@ -25,7 +25,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.domElement.tab
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=.08;controls.maxDistance=190;
 scene.add(new THREE.HemisphereLight(0xe8f1e9,0x68705b,1.45));const sun=new THREE.DirectionalLight(0xfff1d6,2.0);sun.position.set(-45,85,35);scene.add(sun);
 const ground=new THREE.Group();scene.add(ground);const city=new THREE.Group();scene.add(city);const overlay=new THREE.Group();scene.add(overlay);
-let heightData=null,seed=1,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,buildings=[],roads=[],lastTick=0;const keys=new Set();
+const WORLD_SEED=731942;let heightData=null,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,buildings=[],roads=[],lastTick=0;const keys=new Set();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
 function noise(x,z){let ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;fx=fx*fx*(3-2*fx);fz=fz*fz*(3-2*fz);let a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz}
@@ -65,23 +65,26 @@ function biomeColor(x,z,h){
  return color;
 }
 function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometry?.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
-function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=Math.floor(Math.random()*999999);selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);let c=biomeColor(x,z,h);colors.push(c.r,c.g,c.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new THREE.Mesh(geo,mat);ground.add(mesh);makeWater();makeRivers();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated');}
+function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);let c=biomeColor(x,z,h);colors.push(c.r,c.g,c.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new THREE.Mesh(geo,mat);ground.add(mesh);makeWater();makeRivers();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated');}
 function makeWater(){const positions=[],step=.5;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){let h=terrainAt(x+step/2,z+step/2);if(h<-.15){let y=-.18;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));ground.add(mesh)}
 function makeRivers(){
- const riverMat=new THREE.MeshStandardMaterial({color:0x4b9abd,roughness:.22,metalness:.02,side:THREE.DoubleSide});
- function addRiver(points,widthStart,widthEnd){
+ const riverMat=new THREE.MeshStandardMaterial({color:0x347fa2,roughness:.2,metalness:.015,side:THREE.DoubleSide});
+ function addRiver(points,widthStart,widthEnd,phase){
   const curve=new THREE.CatmullRomCurve3(points,false,'centripetal');
-  const steps=Math.max(100,points.length*12),verts=[],indices=[];
+  const steps=220,verts=[],indices=[];
   for(let i=0;i<=steps;i++){
    const t=i/steps,p=curve.getPoint(t),tangent=curve.getTangent(t);
    const side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
-   const mouth=smooth(.72,1,t);
-   const head=smooth(0,.18,t);
-   const halfWidth=widthStart+(widthEnd-widthStart)*mouth;
-   const w=halfWidth*(.68+.32*Math.sin(Math.PI*head));
+   const growth=smooth(.02,1,t);
+   const taper=.78+.22*Math.sin(Math.PI*Math.min(1,t*1.4));
+   const naturalWidth=1+.13*Math.sin(t*17+phase)+.07*Math.sin(t*39+phase*1.7);
+   const halfWidth=(widthStart+(widthEnd-widthStart)*Math.pow(growth,1.15))*taper*naturalWidth;
    for(const sign of [-1,1]){
-    const x=p.x+side.x*w*sign,z=p.z+side.z*w*sign;
-    const y=terrainAt(x,z)+.035;
+    const bankW=halfWidth*(1+.08*Math.sin(t*31+phase+sign));
+    const x=p.x+side.x*bankW*sign,z=p.z+side.z*bankW*sign;
+    const groundH=terrainAt(x,z);
+    const mouth=smooth(.84,1,t);
+    const y=Math.max(-.165,groundH+.045*(1-mouth)+.018);
     verts.push(x,y,z);
    }
    if(i<steps){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}
@@ -91,35 +94,41 @@ function makeRivers(){
   geo.setIndex(indices);geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,riverMat);mesh.renderOrder=2;ground.add(mesh);
  }
- // Meandering main channels follow broad valleys and widen naturally near the estuary.
+ // Two permanent trunk rivers: long, irregular meanders with broad lower reaches.
  for(let r=0;r<2;r++){
-  const sx=-20+r*39+(noise(r*9+seed*.001,3)-.5)*5;
-  const sz=29-(r*3);
-  const ex=sx+(noise(r*13+seed*.002,8)-.5)*9;
-  const ez=coastZ(ex)-3.2;
-  const pts=[];
-  for(let i=0;i<=18;i++){
-   const t=i/18;
-   const z=sz+(ez-sz)*t;
-   const meander=(Math.sin(t* Math.PI*2.4+r*1.8)*2.4+Math.sin(t*Math.PI*5.2+r*.7)*.85)*Math.sin(Math.PI*t);
-   const x=sx+(ex-sx)*t+meander;
-   pts.push(new THREE.Vector3(x,terrainAt(x,z)+.035,z));
+  const sx=-21+r*41+(noise(r*9+seed*.001,3)-.5)*4;
+  const sz=31-r*4;
+  const ex=sx+(noise(r*13+seed*.002,8)-.5)*7;
+  const ez=coastZ(ex)-2.4;
+  const phase=r*2.3+.8,pts=[];
+  for(let i=0;i<=48;i++){
+   const t=i/48,z=sz+(ez-sz)*t;
+   const envelope=Math.pow(Math.sin(Math.PI*(.08+t*.92)),.72);
+   const broad=Math.sin(t*Math.PI*(3.1+r*.45)+phase)*3.0;
+   const medium=Math.sin(t*Math.PI*(7.4+r*.8)+phase*1.8)*1.15;
+   const fine=Math.sin(t*Math.PI*15.5+phase*.7)*.38;
+   const x=sx+(ex-sx)*t+(broad+medium+fine)*envelope;
+   pts.push(new THREE.Vector3(x,terrainAt(x,z)+.04,z));
   }
-  addRiver(pts,.055,.14);
-  // Two smaller tributaries join the main river partway down its valley.
+  addRiver(pts,.10,.34,phase);
+  // Tributaries enter from the sides, narrowing toward their headwaters.
   for(let b=0;b<2;b++){
-   const joinT=.35+b*.22;
+   const joinT=.34+b*.25;
    const joinZ=sz+(ez-sz)*joinT;
-   const joinX=sx+(ex-sx)*joinT+(Math.sin(joinT*Math.PI*2.4+r*1.8)*2.4)*Math.sin(Math.PI*joinT);
-   const bx=joinX+(b===0?-1:1)*(7+noise(r*4+b,seed*.001)*3);
-   const bz=joinZ+9;
+   const joinEnvelope=Math.pow(Math.sin(Math.PI*(.08+joinT*.92)),.72);
+   const joinX=sx+(ex-sx)*joinT+
+    (Math.sin(joinT*Math.PI*(3.1+r*.45)+phase)*3+
+     Math.sin(joinT*Math.PI*(7.4+r*.8)+phase*1.8)*1.15)*joinEnvelope;
+   const sideSign=b===0?-1:1;
+   const bx=joinX+sideSign*(8+noise(r*4+b,seed*.001)*2);
+   const bz=joinZ+10;
    const branch=[];
-   for(let j=0;j<=10;j++){
-    const t=j/10,x=bx+(joinX-bx)*t+Math.sin(t*Math.PI*1.4+b+r)*.75*Math.sin(Math.PI*t);
-    const z=bz+(joinZ-bz)*t;
-    branch.push(new THREE.Vector3(x,terrainAt(x,z)+.04,z));
+   for(let j=0;j<=20;j++){
+    const t=j/20,z=bz+(joinZ-bz)*t;
+    const x=bx+(joinX-bx)*t+sideSign*Math.sin(t*Math.PI*2.2+b+r*.6)*1.7*Math.sin(Math.PI*t);
+    branch.push(new THREE.Vector3(x,terrainAt(x,z)+.045,z));
    }
-   addRiver(branch,.022,.052);
+   addRiver(branch,.035,.105,phase+b+1);
   }
  }
 }
