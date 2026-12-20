@@ -42,6 +42,24 @@ function coastZ(x){
  const bayB=-.85*Math.exp(-Math.pow((x-21)/7.0,2));
  return 34+broad+headlands+irregular+bayA+bayB;
 }
+function buildRiverGuide(){
+ riverGuide=[];
+ for(let i=0;i<180;i++){
+  const t=i/179,z=-44+t*77;
+  const x=-18+8.4*Math.sin(t*4.15+.35)+4.1*Math.sin(t*8.25+1.55)+1.45*Math.sin(t*17.8+2.1)+.55*Math.sin(t*31.2+.7)-2.5*Math.exp(-Math.pow((t-.82)/.12,2));
+  riverGuide.push({x,z,t});
+ }
+}
+function riverDistance(x,z){
+ let best=1e9,bestT=0;
+ for(let i=0;i<riverGuide.length-1;i++){
+  const a=riverGuide[i],b=riverGuide[i+1],dx=b.x-a.x,dz=b.z-a.z;
+  const u=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1);
+  const ex=x-(a.x+dx*u),ez=z-(a.z+dz*u),d=Math.hypot(ex,ez);
+  if(d<best){best=d;bestT=a.t+(b.t-a.t)*u}
+ }
+ return {distance:best,t:bestT};
+}
 function terrainAt(x,z){
  const shore=coastZ(x);
  // Land is south/inland of the shoreline; ocean is exclusively north.
@@ -61,7 +79,16 @@ function terrainAt(x,z){
  const mountains=(ridge*1.05+secondary*.32)*ridgeTexture;
  const land=Math.max(.22,plains+hills+mountains);
  if(z>shore+1.8)return -.42;
- return -.42+(land+.42)*inland;
+ let elevation=-.42+(land+.42)*inland;
+ // Carve a broad floodplain beneath the main channel, with a deeper
+ // centre and gently rising banks rather than a river painted on flat land.
+ if(riverGuide.length>1 && z<shore+2.5){
+  const r=riverDistance(x,z),channelRadius=.34+.76*smooth(0,1,r.t);
+  const valley=smooth(channelRadius+1.45,channelRadius*.42,r.distance);
+  const incision=(.055+.12*(1-smooth(.45,1.0,r.t)))*valley;
+  elevation-=incision;
+ }
+ return elevation;
 }
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
 function biomeColor(x,z,h){
@@ -76,7 +103,7 @@ function biomeColor(x,z,h){
  return color;
 }
 function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometry?.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
-function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);let c=biomeColor(x,z,h);colors.push(c.r,c.g,c.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new THREE.Mesh(geo,mat);ground.add(mesh);makeWater();makeRivers();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated');}
+function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);let c=biomeColor(x,z,h);colors.push(c.r,c.g,c.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new THREE.Mesh(geo,mat);ground.add(mesh);makeWater();makeRivers();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated');}
 function makeWater(){const positions=[],step=.5;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){let h=terrainAt(x+step/2,z+step/2);if(h<-.15){let y=-.18;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));ground.add(mesh)}
 function makeRivers(){
  // A river network with long meanders, unequal channel widths, tributaries
