@@ -96,62 +96,71 @@ function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometr
 function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);let c=biomeColor(x,z,h);colors.push(c.r,c.g,c.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new THREE.Mesh(geo,mat);ground.add(mesh);makeWater();makeRivers();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated');}
 function makeWater(){const positions=[],step=.5;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){let h=terrainAt(x+step/2,z+step/2);if(h<-.15){let y=-.18;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));ground.add(mesh)}
 async function makeRivers(){
-  // Real Cape Fear / Northeast Cape Fear hydrography, clipped to this
-  // 90 x 90 km world. Source: USGS National Hydrography Dataset, large-scale
-  // flowlines (1:24,000-scale high-resolution mapping).
+  // River centerlines are queried from the USGS National Hydrography Dataset.
+  // Layer 6 is "Flowline - Large Scale"; FTYPE 460 is Stream/River.
+  // This is real mapped hydrography for the Wilmington / Cape Fear region.
   const source="https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6/query";
   const centerLon=-77.95, centerLat=34.195, kmLon=92.3, kmLat=111.2;
-  const bounds={xmin:-78.44,ymin:33.79,xmax:-77.46,ymax:34.60};
-  const riverMat=new THREE.MeshStandardMaterial({color:0x247d9c,roughness:.2,metalness:.02,side:THREE.DoubleSide});
-  const network=new THREE.Group(); network.name="USGS real river network"; ground.add(network);
+  const bounds="-78.44,33.79,-77.46,34.60";
+  const riverMat=new THREE.MeshStandardMaterial({color:0x247d9c,roughness:.22,metalness:0,side:THREE.DoubleSide});
+  const network=new THREE.Group();network.name="USGS National Hydrography Dataset rivers";ground.add(network);
   const params=new URLSearchParams({
-    // Avoid relying on ArcGIS field-name casing in the server-side SQL filter.
-    // Filter FTYPE client-side after receiving the intersecting features.
-    where:"1=1",
-    geometry:JSON.stringify({xmin:bounds.xmin,ymin:bounds.ymin,xmax:bounds.xmax,ymax:bounds.ymax,spatialReference:{wkid:4326}}),
-    geometryType:"esriGeometryEnvelope",inSR:"4326",outSR:"4326",
-    outFields:"GNIS_NAME,FType,FCode,LengthKM,FlowDir,InNetwork,MainPath",
-    returnGeometry:"true",returnExceededLimitFeatures:"true",
-    resultRecordCount:"2000",f:"geojson"
+    where:"ftype = 460",
+    geometry:bounds,
+    geometryType:"esriGeometryEnvelope",
+    inSR:"4326",
+    spatialRel:"esriSpatialRelIntersects",
+    outFields:"gnis_name,ftype,lengthkm,flowdir,innetwork,mainpath",
+    returnGeometry:"true",
+    returnZ:"false",
+    returnM:"false",
+    outSR:"4326",
+    resultRecordCount:"2000",
+    orderByFields:"OBJECTID",
+    f:"geojson"
   });
   try{
-    let all=[],offset=0,keepGoing=true;
-    while(keepGoing && offset<10000){
+    const all=[];let offset=0;
+    for(let page=0;page<12;page++){
       params.set("resultOffset",String(offset));
-      const response=await fetch(source+"?"+params.toString(),{mode:"cors"});
-      if(!response.ok) throw new Error("USGS hydrography service returned "+response.status);
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),20000);
+      let response;
+      try{response=await fetch(source+"?"+params.toString(),{signal:controller.signal,headers:{Accept:"application/geo+json,application/json"}})}
+      finally{clearTimeout(timeout)}
+      if(!response.ok)throw new Error("USGS service returned HTTP "+response.status);
       const data=await response.json();
-      if(data.error) throw new Error(data.error.message||"USGS query failed");
+      if(data.error)throw new Error(data.error.message||"USGS hydrography query failed");
       const features=data.features||[];
       all.push(...features);
-      keepGoing=features.length===2000;
+      if(features.length<2000)break;
       offset+=features.length;
-      if(!features.length) break;
     }
     const toWorld=([lon,lat])=>[(lon-centerLon)*kmLon,-(lat-centerLat)*kmLat];
-    let rendered=0;
+    let rendered=0,totalPoints=0;
     for(const feature of all){
-      const props=feature.properties||{}, geom=feature.geometry;
-      if(!geom || !geom.coordinates) continue;
-      const type=Number(props.FTYPE??props.FType??props.ftype??props.Ftype);
-      if(type!==336 && type!==460) continue;
+      const geom=feature.geometry,props=feature.properties||{};
+      if(!geom||!geom.coordinates)continue;
+      const ftype=Number(props.ftype??props.FTYPE??props.FType);
+      if(ftype!==460)continue;
       const paths=geom.type==="MultiLineString"?geom.coordinates:[geom.coordinates];
-      const name=props.GNIS_NAME||props.gnis_name||props.Gnis_Name||props.Gnis_Name||"";
-      const length=Number(props.LENGTHKM??props.LengthKM??props.lengthkm??props.LengthKm??0);
-      const main=type===460 || /cape fear|northeast cape fear|brunswick river|black river/i.test(name);
-      const width=main?0.30:clamp(.055+Math.sqrt(Math.max(length,.05))*.035,.065,.19);
+      const name=props.gnis_name||props.GNIS_NAME||"Unnamed stream";
+      const length=Number(props.lengthkm??props.LENGTHKM??0);
+      const width=clamp(.045+Math.sqrt(Math.max(length,.02))*.025,.055,.24);
       for(const path of paths){
-        if(!path || path.length<2) continue;
+        if(!path||path.length<2)continue;
         const pts=path.map(toWorld).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));
-        if(pts.length<2) continue;
+        if(pts.length<2)continue;
+        totalPoints+=pts.length;
         const verts=[],faces=[];
         for(let i=0;i<pts.length;i++){
           const p=pts[i],prev=pts[Math.max(0,i-1)],next=pts[Math.min(pts.length-1,i+1)];
           const dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1;
           const nx=-dz/len,nz=dx/len;
-          const lx=p[0]+nx*width, lz=p[1]+nz*width;
-          const rx=p[0]-nx*width, rz=p[1]-nz*width;
-          const ly=Math.max(.035,terrainAt(lx,lz)+.035), ry=Math.max(.035,terrainAt(rx,rz)+.035);
+          const lx=p[0]+nx*width,lz=p[1]+nz*width,rx=p[0]-nx*width,rz=p[1]-nz*width;
+          // Keep river surfaces slightly above the land mesh so the real
+          // mapped network remains visible even where terrain has no channel.
+          const ly=Math.max(.075,terrainAt(lx,lz)+.075),ry=Math.max(.075,terrainAt(rx,rz)+.075);
           verts.push(lx,ly,lz,rx,ry,rz);
           if(i<pts.length-1){const k=i*2;faces.push(k,k+1,k+2,k+1,k+3,k+2)}
         }
@@ -162,16 +171,12 @@ async function makeRivers(){
         mesh.userData.riverName=name;network.add(mesh);rendered++;
       }
     }
-    if(rendered){
-      toast("Loaded "+rendered+" real USGS river and stream segments");
-      console.info("USGS NHD features loaded:",all.length,"rendered:",rendered);
-    }else{
-      toast("USGS data loaded, but no river segments intersected this map area");
-      console.warn("USGS returned no renderable flowlines",all);
-    }
+    console.info("USGS NHD rivers:",{features:all.length,rendered,points:totalPoints});
+    if(rendered)toast("Loaded "+rendered+" real USGS river and stream reaches");
+    else toast("USGS returned no river reaches for this map area");
   }catch(err){
-    console.error("USGS river network could not be loaded:",err);
-    toast("Could not reach USGS river data. Check connection and reload.");
+    console.error("USGS river network failed:",err);
+    toast("USGS river data failed to load. Open the browser console for details.");
   }
 }
 function pickGround(ev){const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(ground.children,true);if(!hits.length)return;let p=hits[0].point;if(p.y<-.1){toast('Choose land rather than open water');return}selected={x:clamp(p.x,-44,44),z:clamp(p.z,-44,44),y:terrainAt(p.x,p.z)};showMarker();document.getElementById('hint').style.display='none';document.getElementById('found').disabled=!!settlement;let nearbyWater=0;for(let a=-3;a<=3;a+=1)for(let b=-3;b<=3;b+=1)if(terrainAt(p.x+a,p.z+b)<.2)nearbyWater++;let grade=selected.y>12?'Steep mountain terrain':selected.y>7?'Highland terrain':selected.y<.8?'Coastal or river lowland':'Open inland terrain';document.getElementById('selection').textContent=grade+' · '+selected.x.toFixed(1)+' km, '+selected.z.toFixed(1)+' km';document.getElementById('settlementinfo').textContent=(nearbyWater>7?'Good water access. ':'')+(selected.y>9?'Building here will be difficult. ':'')+'Found your first settlement at this location.'}
