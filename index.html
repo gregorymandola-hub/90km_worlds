@@ -142,7 +142,8 @@ async function makeRivers(){
       const geom=feature.geometry,props=feature.properties||{};
       if(!geom||!geom.coordinates)continue;
       const ftype=Number(props.ftype??props.FTYPE??props.FType);
-      if(ftype!==460)continue;
+      const fcode=Number(props.fcode??props.FCODE??props.FCode);
+      if(ftype!==460||!(fcode===46000||(fcode===46003&&(props.gnis_name||props.GNIS_NAME))))continue;
       const paths=geom.type==="MultiLineString"?geom.coordinates:[geom.coordinates];
       const name=props.gnis_name||props.GNIS_NAME||"Unnamed stream";
       const length=Number(props.lengthkm??props.LENGTHKM??0);
