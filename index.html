@@ -101,7 +101,7 @@ async function makeRivers(){
   // This is real mapped hydrography for the Wilmington / Cape Fear region.
   const source="https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6/query";
   const centerLon=-77.95, centerLat=34.195, kmLon=92.3, kmLat=111.2;
-  const bounds="-78.44,33.79,-77.46,34.60";
+  const bounds=JSON.stringify({xmin:-78.44,ymin:33.79,xmax:-77.46,ymax:34.60,spatialReference:{wkid:4326}});
   const riverMat=new THREE.MeshStandardMaterial({color:0x247d9c,roughness:.22,metalness:0,side:THREE.DoubleSide});
   const network=new THREE.Group();network.name="USGS National Hydrography Dataset rivers";ground.add(network);
   const params=new URLSearchParams({
