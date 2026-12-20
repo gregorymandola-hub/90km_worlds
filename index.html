@@ -84,19 +84,21 @@ function makeRivers(){
  const waterMat=new THREE.MeshStandardMaterial({color:0x347fa2,roughness:.24,metalness:0,side:THREE.DoubleSide});
  function ribbon(route,sourceWidth,mouthWidth,phase){
   const pts=route.map(([x,z])=>new THREE.Vector3(x,0,z));
-  const curve=new THREE.CatmullRomCurve3(pts,false,'centripetal',.48);
-  const steps=Math.max(320,route.length*34),vertices=[],indices=[];
+  const curve=new THREE.CatmullRomCurve3(pts,false,'centripetal',.58);
+  const steps=Math.max(520,route.length*42),vertices=[],indices=[];
   for(let i=0;i<=steps;i++){
    const t=i/steps,p=curve.getPoint(t),tan=curve.getTangent(t);
    const side=new THREE.Vector3(-tan.z,0,tan.x).normalize();
-   const downstream=Math.pow(t,.82);
-   const swell=1+.09*Math.sin(t*15+phase)+.045*Math.sin(t*37+phase*1.7);
-   const width=(sourceWidth+(mouthWidth-sourceWidth)*downstream)*swell;
+   // Rivers stay narrow near their headwaters, widen unevenly downstream,
+   // and develop a broader estuary without becoming a uniform blue ribbon.
+   const downstream=Math.pow(smooth(0,1,t),1.12);
+   const widthCurve=.82+.13*Math.sin(t*10+phase)+.075*Math.sin(t*23+phase*1.8)+.035*Math.sin(t*51+phase*.7);
+   const lowerReach=1+.16*Math.exp(-Math.pow((t-.72)/.12,2))-.10*Math.exp(-Math.pow((t-.88)/.055,2));
+   const width=(sourceWidth+(mouthWidth-sourceWidth)*downstream)*widthCurve*lowerReach;
    for(const sign of [-1,1]){
-    const bank=width*(1+.035*Math.sin(t*29+phase+sign));
+    const bank=width*(1+.055*Math.sin(t*31+phase+sign)+.025*Math.sin(t*67+phase*2+sign));
     const x=p.x+side.x*bank*sign,z=p.z+side.z*bank*sign;
-    // Slightly lower the water into the terrain; keep a smooth surface.
-    const y=Math.max(-.12,terrainAt(x,z)+.055);
+    const y=Math.max(-.12,terrainAt(x,z)+.052);
     vertices.push(x,y,z);
    }
    if(i<steps){const a=i*2;indices.push(a,a+2,a+1,a+1,a+2,a+3)}
@@ -123,36 +125,28 @@ function makeRivers(){
   const route=[[source.x,source.z],[mid1.x,mid1.z],[mid2.x,mid2.z],[join.x,join.z]];
   ribbon(route,.018,.17,phase);
  }
- function mainRiver(which){
-  const route=[],count=29;
+ // One permanent river system: a single western trunk with a broad,
+ // asymmetric meander pattern and three smaller tributaries.
+ function makeMainRiver(){
+  const route=[],count=61;
   for(let i=0;i<count;i++){
    const t=i/(count-1),z=-43+t*77;
-   let x;
-   if(which===0){
-    // Western river: broad lower meander, a narrow upper valley and a
-    // sweeping bend before reaching its own estuary.
-    x=-24+7.5*Math.sin(t*4.9+.35)+4.2*Math.sin(t*10.7+1.1)+2.0*Math.sin(t*18.3);
-   }else{
-    // Eastern river: a distinct diagonal course with a long asymmetric bend.
-    x=23-8.7*Math.sin(t*3.55+.75)+5.3*Math.sin(t*8.4+2.0)+1.7*Math.sin(t*16.2+.4);
-   }
-   route.push([clamp(x,which===0?-43:-5,which===0?5:43),z]);
+   // Uneven meanders: long sweeping bends interrupted by smaller,
+   // irregular bends. The lower course swings toward the estuary.
+   const broad=7.2*Math.sin(t*4.45+.48)+3.8*Math.sin(t*8.9+1.7);
+   const local=1.65*Math.sin(t*17.2+2.1)+.72*Math.sin(t*31.5+.4);
+   const estuaryBend=-3.2*Math.exp(-Math.pow((t-.88)/.105,2));
+   const x=-23.5+broad+local+estuaryBend;
+   route.push([clamp(x,-39,1),z]);
   }
   const mouthX=route[route.length-1][0];
-  route[route.length-1][1]=coastZ(mouthX)+1.0;
-  const curve=ribbon(route,which===0?.075:.065,which===0?1.05:.88,which===0?1.4:4.9);
-  if(which===0){
-   tributary(curve,.31,1,10,1.1);
-   tributary(curve,.53,-1,13,2.4);
-   tributary(curve,.72,1,8,3.7);
-  }else{
-   tributary(curve,.27,-1,12,4.2);
-   tributary(curve,.49,1,9,5.6);
-   tributary(curve,.69,-1,11,6.8);
-  }
+  route[route.length-1][1]=coastZ(mouthX)+.65;
+  const curve=ribbon(route,.035,.62,1.4);
+  tributary(curve,.30,1,9,1.1);
+  tributary(curve,.55,-1,12,2.4);
+  tributary(curve,.74,1,7,3.7);
  }
- mainRiver(0);
- mainRiver(1);
+ makeMainRiver();
 }
 function pickGround(ev){const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(ground.children,true);if(!hits.length)return;let p=hits[0].point;if(p.y<-.1){toast('Choose land rather than open water');return}selected={x:clamp(p.x,-44,44),z:clamp(p.z,-44,44),y:terrainAt(p.x,p.z)};showMarker();document.getElementById('hint').style.display='none';document.getElementById('found').disabled=!!settlement;let nearbyWater=0;for(let a=-3;a<=3;a+=1)for(let b=-3;b<=3;b+=1)if(terrainAt(p.x+a,p.z+b)<.2)nearbyWater++;let grade=selected.y>12?'Steep mountain terrain':selected.y>7?'Highland terrain':selected.y<.8?'Coastal or river lowland':'Open inland terrain';document.getElementById('selection').textContent=grade+' · '+selected.x.toFixed(1)+' km, '+selected.z.toFixed(1)+' km';document.getElementById('settlementinfo').textContent=(nearbyWater>7?'Good water access. ':'')+(selected.y>9?'Building here will be difficult. ':'')+'Found your first settlement at this location.'}
 function showMarker(){clearGroup(overlay);if(!selected)return;let g=new THREE.RingGeometry(.025,.04,32);let m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffe4a1,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(selected.x,selected.y+.002,selected.z);overlay.add(m);let stem=new THREE.Mesh(new THREE.CylinderGeometry(.002,.002,.06,8),new THREE.MeshBasicMaterial({color:0xffe4a1}));stem.position.set(selected.x,selected.y+.035,selected.z);overlay.add(stem)}
