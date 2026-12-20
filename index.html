@@ -81,11 +81,19 @@ async function loadElevationGrid(){
  const bounds=[170430.22442007536,3743944.962472417,269099.96890746814,3842217.961602942];
  const params=new URLSearchParams({
   bbox:bounds.join(","),bboxSR:"32618",imageSR:"32618",
-  size:"4096,4096",format:"tiff",pixelType:"F32",
+  size:"1024,1024",format:"tiff",pixelType:"F32",
   interpolation:"RSP_BilinearInterpolation",f:"image"
  });
  const url="https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?"+params.toString();
- const response=await fetch(url,{mode:"cors",cache:"force-cache"});
+ // Keep the iPhone loading screen from hanging indefinitely on a large raster request.
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),30000);
+ let response;
+ try{response=await fetch(url,{mode:"cors",cache:"force-cache",signal:controller.signal})}
+ catch(fetchError){
+  if(fetchError&&fetchError.name==="AbortError")throw new Error("USGS elevation download timed out after 30 seconds. Please retry on a stronger connection.");
+  throw new Error("Could not reach the USGS elevation service: "+(fetchError.message||"network error"));
+ }finally{clearTimeout(timeout)}
  if(!response.ok)throw new Error("USGS 3DEP elevation service returned HTTP "+response.status);
  const buffer=await response.arrayBuffer();
  if(buffer.byteLength<100000)throw new Error("USGS 3DEP returned an incomplete elevation raster");
