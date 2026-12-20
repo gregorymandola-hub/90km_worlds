@@ -108,28 +108,27 @@ function makeRivers(){
   return curve;
  }
  function pointAt(curve,t){return curve.getPoint(t)}
- function tributary(curve,t,sideSign,reach,phase){
+ function tributary(curve,t,sideSign,reach,phase,style){
   const join=pointAt(curve,t),tangent=curve.getTangent(t);
   const side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize().multiplyScalar(sideSign);
-  // Tributaries are real secondary channels: longer, visibly meandering,
-  // broad enough to read at the normal camera distance, and tapered toward
-  // their headwaters. The final point overlaps the trunk to make a clean join.
   const source=new THREE.Vector3(
    join.x+side.x*reach+Math.sin(phase)*2.0,0,
    clamp(join.z-18-reach*.16,-43,42)
   );
+  // Distinct channel personalities: a broad sweeping tributary and a tighter,
+  // more irregular one. Both widen downstream and merge into the trunk.
   const route=[];
-  for(let i=0;i<=10;i++){
-   const u=i/10;
-   const along=source.clone().lerp(join,u);
-   const envelope=Math.sin(Math.PI*u);
-   const lateral=Math.sin(u* Math.PI*2.15+phase)*reach*.20*envelope
-     +Math.sin(u*Math.PI*5.1+phase*.7)*reach*.075*envelope;
+  for(let i=0;i<=24;i++){
+   const u=i/24,along=source.clone().lerp(join,u);
+   const envelope=Math.pow(Math.sin(Math.PI*u),.82);
+   const lateral=style===0
+    ? (Math.sin(u*Math.PI*1.45+.35)*reach*.34+Math.sin(u*Math.PI*3.1)*reach*.09)*envelope
+    : (Math.sin(u*Math.PI*2.35+1.15)*reach*.25+Math.sin(u*Math.PI*4.6+.6)*reach*.055)*envelope;
    along.addScaledVector(side,lateral);
-   if(i===10) along.copy(join);
+   if(i===24) along.copy(join);
    route.push([along.x,along.z]);
   }
-  ribbon(route,.16,.48,phase);
+  ribbon(route,.22,.56,phase);
  }
  // One permanent river system: a single western trunk with a broad,
  // asymmetric meander pattern and three smaller tributaries.
@@ -148,8 +147,8 @@ function makeRivers(){
   const mouthX=route[route.length-1][0];
   route[route.length-1][1]=coastZ(mouthX)+.65;
   const curve=ribbon(route,.035,.62,1.4);
-  tributary(curve,.34,1,15,1.1);
-  tributary(curve,.67,-1,19,2.4);
+  tributary(curve,.34,1,15,1.1,0);
+  tributary(curve,.67,-1,19,2.4,1);
  }
  makeMainRiver();
 }
