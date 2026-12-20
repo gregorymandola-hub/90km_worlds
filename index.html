@@ -131,12 +131,12 @@ async function makeRivers(){
     for(const feature of all){
       const props=feature.properties||{}, geom=feature.geometry;
       if(!geom || !geom.coordinates) continue;
-      const type=Number(props.FType??props.ftype);
+      const type=Number(props.FType??props.FTYPE??props.ftype);
       if(type!==336 && type!==460) continue;
       const paths=geom.type==="MultiLineString"?geom.coordinates:[geom.coordinates];
-      const name=props.GNIS_NAME||props.gnis_name||"";
-      const length=Number(props.LengthKM??props.lengthkm??0);
-      const main=type===336 || /cape fear|northeast cape fear|brunswick river|black river/i.test(name);
+      const name=props.GNIS_NAME||props.gnis_name||props.Gnis_Name||"";
+      const length=Number(props.LengthKM??props.LENGTHKM??props.lengthkm??0);
+      const main=type===460 || /cape fear|northeast cape fear|brunswick river|black river/i.test(name);
       const width=main?0.30:clamp(.055+Math.sqrt(Math.max(length,.05))*.035,.065,.19);
       for(const path of paths){
         if(!path || path.length<2) continue;
