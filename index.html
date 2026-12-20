@@ -139,7 +139,7 @@ function makeRivers(){
    const sideSign=(j%2===0?1:-1)*(kind===0?1:-1);
    const reach=8+rand()*9;
    const sourceX=clamp(join.x+side.x*reach*sideSign+(rand()-.5)*5,-43,43);
-   const sourceZ=clamp(join.z+8+rand()*10,-43,43);
+   const sourceZ=clamp(join.z-8-rand()*10,-43,43);
    const midX=(sourceX+join.x)*.5+(rand()-.5)*6;
    const midZ=(sourceZ+join.z)*.5+(rand()-.5)*3;
    const tributary=[[sourceX,sourceZ],[midX,midZ],[join.x+side.x*1.4*sideSign,join.z+side.z*1.4*sideSign],[join.x,join.z]];
