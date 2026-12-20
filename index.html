@@ -25,7 +25,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.domElement.tab
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=.08;controls.maxDistance=190;
 scene.add(new THREE.HemisphereLight(0xe8f1e9,0x68705b,1.45));const sun=new THREE.DirectionalLight(0xfff1d6,2.0);sun.position.set(-45,85,35);scene.add(sun);
 const ground=new THREE.Group();scene.add(ground);const city=new THREE.Group();scene.add(city);const overlay=new THREE.Group();scene.add(overlay);
-const WORLD_SEED=731942;let heightData=null,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,buildings=[],roads=[],lastTick=0;const keys=new Set();
+const WORLD_SEED=731942;let riverGuide=[];let heightData=null,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,buildings=[],roads=[],lastTick=0;const keys=new Set();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
 function noise(x,z){let ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;fx=fx*fx*(3-2*fx);fz=fz*fz*(3-2*fz);let a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz}
