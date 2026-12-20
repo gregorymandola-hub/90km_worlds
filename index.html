@@ -27,7 +27,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.domElement.tab
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=.08;controls.maxDistance=190;
 scene.add(new THREE.HemisphereLight(0xe8f1e9,0x68705b,1.45));const sun=new THREE.DirectionalLight(0xfff1d6,2.0);sun.position.set(-45,85,35);scene.add(sun);
 const ground=new THREE.Group();scene.add(ground);const city=new THREE.Group();scene.add(city);const overlay=new THREE.Group();scene.add(overlay);
-const WORLD_SEED=731942;let riverGuide=[];let heightData=null,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,buildings=[],roads=[],lastTick=0;const keys=new Set();
+const WORLD_SEED=731942;let riverGuide=[];let heightData=null,elevationPixels=null,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,buildings=[],roads=[],lastTick=0;const keys=new Set();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
 function noise(x,z){let ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;fx=fx*fx*(3-2*fx);fz=fz*fz*(3-2*fz);let a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz}
@@ -59,28 +59,33 @@ function riverDistance(x,z){
  }
  return {distance:best,t:bestT};
 }
+async function loadElevationGrid(){
+ if(elevationPixels)return;
+ const encoded=await fetch("./data/cape_fear_elevation.b64").then(r=>{if(!r.ok)throw new Error("Elevation file unavailable ("+r.status+")");return r.text()});
+ const img=new Image();
+ img.src="data:image/png;base64,"+encoded.trim();
+ await img.decode();
+ const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
+ const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+ elevationPixels=new Float32Array(canvas.width*canvas.height);
+ for(let i=0,j=0;i<elevationPixels.length;i++,j+=4){
+  const encodedHeight=(rgba[j]<<8)|rgba[j+1];
+  elevationPixels[i]=(encodedHeight-32768)/10;
+ }
+ elevationPixels.width=canvas.width;elevationPixels.height=canvas.height;
+}
 function terrainAt(x,z){
- const shore=coastZ(x);
- // Land is south/inland of the shoreline; ocean is exclusively north.
- const inland=1-smooth(shore-3.8,shore+1.8,z);
- const continental=fbm(x*.012+31,z*.012-12);
- const rolling=fbm(x*.027+7,z*.027-19);
- const detail=fbm(x*.072-17,z*.072+29);
- const plains=.72+(continental-.5)*.72+(rolling-.5)*.42+(detail-.5)*.12;
- const rangeAxis=7+Math.sin(x*.035+seed*.001)*3.6+(noise(x*.018+seed*.002,4)-.5)*3;
- const ridgeDist=Math.abs(z-rangeAxis);
- const ridge=Math.exp(-(ridgeDist*ridgeDist)/(2*5.2*5.2));
- const secondaryAxis=-17+Math.sin(x*.027+seed*.0017)*3;
- const secondaryDist=Math.abs(z-secondaryAxis);
- const secondary=Math.exp(-(secondaryDist*secondaryDist)/(2*3.8*3.8));
- const ridgeTexture=.82+.18*fbm(x*.045+17,z*.035-9);
- const hills=(continental-.5)*.24+(rolling-.5)*.18;
- const mountains=(ridge*1.05+secondary*.32)*ridgeTexture;
- const land=Math.max(.22,plains+hills+mountains);
- if(z>shore+1.8)return -.42;
- let elevation=-.42+(land+.42)*inland;
- // Real river geometry is supplied by the USGS hydrography layer, not invented here.
- return elevation;
+ if(!elevationPixels)return 0;
+ const w=elevationPixels.width,h=elevationPixels.height;
+ const u=clamp((x+HALF)/WORLD,0,1)*(w-1);
+ const v=clamp((z+HALF)/WORLD,0,1)*(h-1);
+ const x0=Math.floor(u),z0=Math.floor(v),x1=Math.min(w-1,x0+1),z1=Math.min(h-1,z0+1);
+ const fx=u-x0,fz=v-z0;
+ const a=elevationPixels[z0*w+x0],b=elevationPixels[z0*w+x1];
+ const c=elevationPixels[z1*w+x0],d=elevationPixels[z1*w+x1];
+ const meters=(a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
+ return meters*.035;
 }
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
 function biomeColor(x,z,h){
@@ -208,7 +213,7 @@ function moveCamera(dt){
  }
 }
 renderer.domElement.addEventListener('pointerdown',e=>{renderer.domElement.focus();if(e.button===0)pickGround(e)});document.getElementById('found').onclick=foundSettlement;document.getElementById('pause').onclick=()=>{paused=!paused;document.getElementById('pause').textContent=paused?'Resume':'Pause'};document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.classList.toggle('primary',x===b));toast('Simulation speed '+speed+'×')});document.getElementById('reset').onclick=()=>{makeWorld();paused=true;document.getElementById('pause').textContent='Resume'};
-document.getElementById('loadHome').onclick=()=>{document.getElementById('locationScreen').style.display='none';renderer.domElement.style.visibility='visible';makeWorld();toast('Loading Home · Cape Fear region')};
+document.getElementById('loadHome').onclick=async()=>{const button=document.getElementById('loadHome');button.disabled=true;button.textContent='Loading USGS terrain…';try{await loadElevationGrid();document.getElementById('locationScreen').style.display='none';renderer.domElement.style.visibility='visible';makeWorld();document.getElementById('worldinfo').textContent='Real USGS 3DEP elevation for the Cape Fear region. Terrain heights are sampled from the scanned elevation grid.';toast('USGS Cape Fear terrain loaded')}catch(error){console.error(error);toast('Could not load USGS elevation data');button.disabled=false;button.textContent='Load Home Region'}};
 renderer.domElement.style.visibility='hidden';
 
 function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-lastTick)/1000,.1);lastTick=t;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();renderer.render(scene,camera)}
