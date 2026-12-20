@@ -105,8 +105,10 @@ async function makeRivers(){
   const riverMat=new THREE.MeshStandardMaterial({color:0x247d9c,roughness:.2,metalness:.02,side:THREE.DoubleSide});
   const network=new THREE.Group(); network.name="USGS real river network"; ground.add(network);
   const params=new URLSearchParams({
-    where:"FType IN (336,460)",
-    geometry:[bounds.xmin,bounds.ymin,bounds.xmax,bounds.ymax].join(","),
+    // Avoid relying on ArcGIS field-name casing in the server-side SQL filter.
+    // Filter FTYPE client-side after receiving the intersecting features.
+    where:"1=1",
+    geometry:JSON.stringify({xmin:bounds.xmin,ymin:bounds.ymin,xmax:bounds.xmax,ymax:bounds.ymax,spatialReference:{wkid:4326}}),
     geometryType:"esriGeometryEnvelope",inSR:"4326",outSR:"4326",
     outFields:"GNIS_NAME,FType,FCode,LengthKM,FlowDir,InNetwork,MainPath",
     returnGeometry:"true",returnExceededLimitFeatures:"true",
@@ -131,11 +133,11 @@ async function makeRivers(){
     for(const feature of all){
       const props=feature.properties||{}, geom=feature.geometry;
       if(!geom || !geom.coordinates) continue;
-      const type=Number(props.FType??props.FTYPE??props.ftype);
+      const type=Number(props.FTYPE??props.FType??props.ftype??props.Ftype);
       if(type!==336 && type!==460) continue;
       const paths=geom.type==="MultiLineString"?geom.coordinates:[geom.coordinates];
-      const name=props.GNIS_NAME||props.gnis_name||props.Gnis_Name||"";
-      const length=Number(props.LengthKM??props.LENGTHKM??props.lengthkm??0);
+      const name=props.GNIS_NAME||props.gnis_name||props.Gnis_Name||props.Gnis_Name||"";
+      const length=Number(props.LENGTHKM??props.LengthKM??props.lengthkm??props.LengthKm??0);
       const main=type===460 || /cape fear|northeast cape fear|brunswick river|black river/i.test(name);
       const width=main?0.30:clamp(.055+Math.sqrt(Math.max(length,.05))*.035,.065,.19);
       for(const path of paths){
