@@ -211,6 +211,8 @@ renderer.domElement.addEventListener('pointerdown',e=>{renderer.domElement.focus
 document.getElementById('loadHome').onclick=()=>{document.getElementById('locationScreen').style.display='none';renderer.domElement.style.visibility='visible';makeWorld();toast('Loading Home · Cape Fear region')};
 renderer.domElement.style.visibility='hidden';
 
-function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-lastTick)/1000,.1);lastTick=t;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();renderer.render(scene,camera)}makeWorld();requestAnimationFrame(animate);
+function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-lastTick)/1000,.1);lastTick=t;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();renderer.render(scene,camera)}
+// Keep the world ungenerated until the player explicitly loads the unlocked region.
+requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
