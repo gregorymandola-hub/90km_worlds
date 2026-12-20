@@ -68,26 +68,59 @@ function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometr
 function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=Math.floor(Math.random()*999999);selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);let c=biomeColor(x,z,h);colors.push(c.r,c.g,c.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new THREE.Mesh(geo,mat);ground.add(mesh);makeWater();makeRivers();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated');}
 function makeWater(){const positions=[],step=.5;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){let h=terrainAt(x+step/2,z+step/2);if(h<-.15){let y=-.18;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));ground.add(mesh)}
 function makeRivers(){
- const mat=new THREE.MeshStandardMaterial({color:0x397f9f,roughness:.28});
- // Each river is routed from an inland upland to the northern shoreline.
- for(let r=0;r<3;r++){
-  const startX=-27+r*27+(noise(r*7+seed*.001,3)-.5)*7;
-  const startZ=27-(r%2)*5;
-  const endX=startX+(noise(r*13+seed*.002,8)-.5)*16;
-  const pts=[];
-  const steps=90;
+ const riverMat=new THREE.MeshStandardMaterial({color:0x4b9abd,roughness:.22,metalness:.02,side:THREE.DoubleSide});
+ function addRiver(points,widthStart,widthEnd){
+  const curve=new THREE.CatmullRomCurve3(points,false,'centripetal');
+  const steps=Math.max(100,points.length*12),verts=[],indices=[];
   for(let i=0;i<=steps;i++){
-   const t=i/steps;
-   const z=startZ+(coastZ(endX)-startZ)*t;
-   const bend=Math.sin(t*Math.PI*1.35+r*1.7)*2.6+Math.sin(t*Math.PI*3+r)*.8;
-   const x=startX+(endX-startX)*t+bend*Math.sin(Math.PI*t);
-   const groundH=terrainAt(x,z);
-   const y=i===steps?-.12:Math.max(.025,groundH+.025);
-   pts.push(new THREE.Vector3(x,y,z));
+   const t=i/steps,p=curve.getPoint(t),tangent=curve.getTangent(t);
+   const side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
+   const mouth=smooth(.72,1,t);
+   const head=smooth(0,.18,t);
+   const halfWidth=widthStart+(widthEnd-widthStart)*mouth;
+   const w=halfWidth*(.68+.32*Math.sin(Math.PI*head));
+   for(const sign of [-1,1]){
+    const x=p.x+side.x*w*sign,z=p.z+side.z*w*sign;
+    const y=terrainAt(x,z)+.035;
+    verts.push(x,y,z);
+   }
+   if(i<steps){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}
   }
-  const curve=new THREE.CatmullRomCurve3(pts);
-  const river=new THREE.Mesh(new THREE.TubeGeometry(curve,steps*2,.075,6,false),mat);
-  ground.add(river);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,riverMat);mesh.renderOrder=2;ground.add(mesh);
+ }
+ // Meandering main channels follow broad valleys and widen naturally near the estuary.
+ for(let r=0;r<2;r++){
+  const sx=-20+r*39+(noise(r*9+seed*.001,3)-.5)*5;
+  const sz=29-(r*3);
+  const ex=sx+(noise(r*13+seed*.002,8)-.5)*9;
+  const ez=coastZ(ex)-3.2;
+  const pts=[];
+  for(let i=0;i<=18;i++){
+   const t=i/18;
+   const z=sz+(ez-sz)*t;
+   const meander=(Math.sin(t* Math.PI*2.4+r*1.8)*2.4+Math.sin(t*Math.PI*5.2+r*.7)*.85)*Math.sin(Math.PI*t);
+   const x=sx+(ex-sx)*t+meander;
+   pts.push(new THREE.Vector3(x,terrainAt(x,z)+.035,z));
+  }
+  addRiver(pts,.055,.14);
+  // Two smaller tributaries join the main river partway down its valley.
+  for(let b=0;b<2;b++){
+   const joinT=.35+b*.22;
+   const joinZ=sz+(ez-sz)*joinT;
+   const joinX=sx+(ex-sx)*joinT+(Math.sin(joinT*Math.PI*2.4+r*1.8)*2.4)*Math.sin(Math.PI*joinT);
+   const bx=joinX+(b===0?-1:1)*(7+noise(r*4+b,seed*.001)*3);
+   const bz=joinZ+9;
+   const branch=[];
+   for(let j=0;j<=10;j++){
+    const t=j/10,x=bx+(joinX-bx)*t+Math.sin(t*Math.PI*1.4+b+r)*.75*Math.sin(Math.PI*t);
+    const z=bz+(joinZ-bz)*t;
+    branch.push(new THREE.Vector3(x,terrainAt(x,z)+.04,z));
+   }
+   addRiver(branch,.022,.052);
+  }
  }
 }
 function pickGround(ev){const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(ground.children,true);if(!hits.length)return;let p=hits[0].point;if(p.y<-.1){toast('Choose land rather than open water');return}selected={x:clamp(p.x,-44,44),z:clamp(p.z,-44,44),y:terrainAt(p.x,p.z)};showMarker();document.getElementById('hint').style.display='none';document.getElementById('found').disabled=!!settlement;let nearbyWater=0;for(let a=-3;a<=3;a+=1)for(let b=-3;b<=3;b+=1)if(terrainAt(p.x+a,p.z+b)<.2)nearbyWater++;let grade=selected.y>12?'Steep mountain terrain':selected.y>7?'Highland terrain':selected.y<.8?'Coastal or river lowland':'Open inland terrain';document.getElementById('selection').textContent=grade+' · '+selected.x.toFixed(1)+' km, '+selected.z.toFixed(1)+' km';document.getElementById('settlementinfo').textContent=(nearbyWater>7?'Good water access. ':'')+(selected.y>9?'Building here will be difficult. ':'')+'Found your first settlement at this location.'}
