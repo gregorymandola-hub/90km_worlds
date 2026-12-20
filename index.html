@@ -30,26 +30,37 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
 function noise(x,z){let ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;fx=fx*fx*(3-2*fx);fz=fz*fz*(3-2*fz);let a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz}
 function fbm(x,z){let v=0,a=.55,f=1;for(let i=0;i<5;i++){v+=noise(x*f,z*f)*a;f*=2.03;a*=.5}return v}
-function coastZ(x){const large=Math.sin(x*.075+seed*.0013)*4.2+Math.sin(x*.19+seed*.0021)*1.4;const bays=(noise(x*.035+seed*.001,11)-.5)*3.2;return -34+large+bays}
+function coastZ(x){
+ // A single fixed coastline, shaped after the broad bends and river outlets
+ // visible in NASA's Cape Fear / New River coastal satellite reference.
+ const broad=3.2*Math.sin(x*.052+1.15)+1.65*Math.sin(x*.119-0.7);
+ const headlands=1.05*Math.sin(x*.235+1.8)+.48*Math.sin(x*.41-.4);
+ const irregular=(noise(x*.052+seed*.001,23)-.5)*1.35;
+ // Two subtle coastal embayments around the river mouths; the river mouths
+ // themselves are carved into the coast below.
+ const bayA=-1.15*Math.exp(-Math.pow((x+21)/5.5,2));
+ const bayB=-.85*Math.exp(-Math.pow((x-21)/7.0,2));
+ return 34+broad+headlands+irregular+bayA+bayB;
+}
 function terrainAt(x,z){
  const shore=coastZ(x);
- const inland=smooth(shore-1.8,shore+3.8,z);
+ // Land is south/inland of the shoreline; ocean is exclusively north.
+ const inland=1-smooth(shore-3.8,shore+1.8,z);
  const continental=fbm(x*.012+31,z*.012-12);
  const rolling=fbm(x*.027+7,z*.027-19);
  const detail=fbm(x*.072-17,z*.072+29);
  const plains=.72+(continental-.5)*.72+(rolling-.5)*.42+(detail-.5)*.12;
- const rangeAxis=11+Math.sin(x*.035+seed*.001)*3.6+(noise(x*.018+seed*.002,4)-.5)*3;
+ const rangeAxis=7+Math.sin(x*.035+seed*.001)*3.6+(noise(x*.018+seed*.002,4)-.5)*3;
  const ridgeDist=Math.abs(z-rangeAxis);
  const ridge=Math.exp(-(ridgeDist*ridgeDist)/(2*5.2*5.2));
- const secondaryAxis=27+Math.sin(x*.027+seed*.0017)*3;
+ const secondaryAxis=-17+Math.sin(x*.027+seed*.0017)*3;
  const secondaryDist=Math.abs(z-secondaryAxis);
  const secondary=Math.exp(-(secondaryDist*secondaryDist)/(2*3.8*3.8));
  const ridgeTexture=.82+.18*fbm(x*.045+17,z*.035-9);
  const hills=(continental-.5)*.24+(rolling-.5)*.18;
  const mountains=(ridge*1.05+secondary*.32)*ridgeTexture;
  const land=Math.max(.22,plains+hills+mountains);
- // The only below-sea-level terrain is the northern coastal shelf.
- if(z<shore-1.8)return -.42;
+ if(z>shore+1.8)return -.42;
  return -.42+(land+.42)*inland;
 }
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
@@ -95,26 +106,28 @@ function makeRivers(){
   return curve;
  }
  function makeMainRiver(kind){
-  const startX=kind===0?-29:25;
-  const count=17,route=[];
+  const startX=kind===0?-23:22;
+  const count=23,route=[];
   let drift=0;
   const phase=kind===0?1.1:4.8;
   for(let i=0;i<count;i++){
-   const t=i/(count-1),z=42-t*76;
-   // The western river wanders through broad, slow meanders. The eastern river
-   // has a sweeping bend and a longer diagonal reach; they are not mirrored.
+   const t=i/(count-1);
+   const z=-43+t*78;
    if(kind===0){
-    drift=drift*.52+(rand()-.5)*5.2;
-    const x=startX+8.5*Math.sin(t*5.4+phase)+4.2*Math.sin(t*10.7+phase*.7)+drift;
-    route.push([clamp(x,-43,4),z]);
+    // Western river: long, lazy meanders and a wide lower floodplain.
+    drift=drift*.72+(rand()-.5)*2.8;
+    const x=startX+8.8*Math.sin(t*4.35+.65)+4.4*Math.sin(t*10.1+1.2)+drift;
+    route.push([clamp(x,-42,5),z]);
    }else{
-    drift=drift*.68+(rand()-.5)*3.2;
-    const x=startX+13*Math.sin(t*3.05+phase)+7*Math.sin(t*6.2+phase*.45)+drift;
-    route.push([clamp(x,4,43),z]);
+    // Eastern river: a different diagonal course with a pronounced upper bend.
+    drift=drift*.78+(rand()-.5)*2.1;
+    const x=startX+10.5*Math.sin(t*3.25+2.0)+5.8*Math.sin(t*7.6+.25)+drift;
+    route.push([clamp(x,3,43),z]);
    }
   }
-  const last=route.length-1;route[last][1]=coastZ(route[last][0])-2.8;
-  const curve=addChannel(route,kind===0?.13:.10,kind===0?.72:.58,phase);
+  const last=route.length-1;
+  route[last][1]=coastZ(route[last][0])+2.4;
+  const curve=addChannel(route,kind===0?.16:.12,kind===0?1.05:.82,phase);
   // Tributaries are generated from separate upland catchments and terminate
   // exactly on the main channel, at varied angles and distances upstream.
   const tributaryCount=kind===0?3:2;
