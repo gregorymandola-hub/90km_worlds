@@ -10,7 +10,7 @@
 <body>
 <div id="brand"><span>90 × 90 KM CITY SANDBOX</span><strong>LIVING WORLD</strong></div>
 <div id="hud"><div class="chip" id="date">DAY 001 · YEAR 01</div><div class="chip" id="population">POPULATION 0</div><div class="chip" id="area">LAND 8,100 KM²</div></div>
-<div id="left" class="panel"><h2>WORLD OVERVIEW</h2><p id="worldinfo">A new, untouched landscape. Choose a place near fresh water or a coast to found your first settlement.</p><div id="legend"><div><i class="swatch" style="background:#c5b88b"></i>Beach</div><div><i class="swatch" style="background:#91a96c"></i>Grassland</div><div><i class="swatch" style="background:#527b4e"></i>Forest</div><div><i class="swatch" style="background:#b4a17b"></i>Drylands</div><div><i class="swatch" style="background:#718078"></i>Highlands</div><div><i class="swatch" style="background:#e1e5dc"></i>Mountain</div></div><p class="small">Scroll to zoom · drag to orbit · right-click drag to pan</p></div>
+<div id="left" class="panel"><h2>WORLD OVERVIEW</h2><p id="worldinfo">A new, untouched landscape. Choose a place near fresh water or a coast to found your first settlement.</p><div id="legend"><div><i class="swatch" style="background:#c5b88b"></i>Beach</div><div><i class="swatch" style="background:#91a96c"></i>Grassland</div><div><i class="swatch" style="background:#527b4e"></i>Forest</div><div><i class="swatch" style="background:#b4a17b"></i>Drylands</div><div><i class="swatch" style="background:#718078"></i>Highlands</div><div><i class="swatch" style="background:#e1e5dc"></i>Mountain</div></div><p class="small">WASD to move · drag to orbit · scroll to zoom · right-click drag to pan</p></div>
 <div id="right" class="panel"><h2>SETTLEMENT</h2><div id="selection">No settlement founded.</div><p id="settlementinfo">Click a suitable point on the map to place your first town center.</p><button id="found" class="primary" disabled>Found settlement here</button><p class="small">Your first settlement needs a location. Roads, homes, shops and services will grow over time.</p></div>
 <div id="bottom" class="panel"><button id="pause">Pause</button><button data-speed="1">1×</button><button data-speed="5">5×</button><button data-speed="20">20×</button><button id="reset">New world</button></div>
 <div id="hint"><strong>Start with an empty world</strong><span>Explore the terrain, then click a location to choose where your first settlement begins.</span></div><div id="toast"></div>
@@ -25,7 +25,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=22;controls.maxDistance=190;
 scene.add(new THREE.HemisphereLight(0xe8f1e9,0x68705b,1.45));const sun=new THREE.DirectionalLight(0xfff1d6,2.0);sun.position.set(-45,85,35);scene.add(sun);
 const ground=new THREE.Group();scene.add(ground);const city=new THREE.Group();scene.add(city);const overlay=new THREE.Group();scene.add(overlay);
-let heightData=null,seed=1,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,buildings=[],roads=[],lastTick=0;
+let heightData=null,seed=1,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,buildings=[],roads=[],lastTick=0;const keys=new Set();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
 function noise(x,z){let ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;fx=fx*fx*(3-2*fx);fz=fz*fz*(3-2*fz);let a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz}
@@ -36,7 +36,28 @@ function biomeColor(x,z,h){if(h<-.25)return new THREE.Color(0x477f9a);if(h<.65)r
 function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometry?.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
 function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=Math.floor(Math.random()*999999);selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);let c=biomeColor(x,z,h);colors.push(c.r,c.g,c.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new THREE.Mesh(geo,mat);ground.add(mesh);makeWater();makeRivers();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated');}
 function makeWater(){const positions=[];for(let x=-HALF;x<HALF;x+=1)for(let z=-HALF;z<HALF;z+=1){let h=terrainAt(x+.5,z+.5);if(h<-.15){let y=-.18;positions.push(x,y,z,x+1,y,z,x+1,y,z+1,x,y,z,x+1,y,z+1,x,y,z+1)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));ground.add(mesh)}
-function makeRivers(){const mat=new THREE.MeshStandardMaterial({color:0x4b91ad,roughness:.28});for(let r=0;r<3;r++){let pts=[];let x=-35+r*24,z=-38+r*17;for(let i=0;i<90;i++){let h=terrainAt(x,z);pts.push(new THREE.Vector3(x,Math.max(h,.05)+.08,z));x+=.34+Math.sin(i*.12+r)*.18;z+=.32+Math.cos(i*.09+r*2)*.2;if(Math.abs(x)>43||Math.abs(z)>43)break}if(pts.length>2){let curve=new THREE.CatmullRomCurve3(pts);let mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(40,pts.length*2),.13,5,false),mat);ground.add(mesh)}}}
+function makeRivers(){
+ const mat=new THREE.MeshStandardMaterial({color:0x4b91ad,roughness:.32});
+ // Start rivers in uplands and let them descend. Stop as soon as they reach a lake, sea, or coast.
+ for(let r=0;r<3;r++){
+  let x=-30+r*25,z=-30+(r%2)*22;
+  let startH=terrainAt(x,z);
+  if(startH<2){for(let a=-18;a<=18;a+=3)for(let b=-18;b<=18;b+=3){let h=terrainAt(x+a,z+b);if(h>startH){x+=a;z+=b;startH=h}}}
+  if(startH<1.5)continue;
+  const pts=[new THREE.Vector3(x,startH+.1,z)];
+  let previous={x,z},visited=new Set();
+  for(let i=0;i<150;i++){
+   let here=terrainAt(x,z); if(here<.45)break;
+   let best=null,bestH=here;
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){if(!a&&!b)continue;let nx=x+a*.65,nz=z+b*.65,key=Math.round(nx*2)+','+Math.round(nz*2);if(visited.has(key))continue;let nh=terrainAt(nx,nz);if(nh<bestH-.015){bestH=nh;best={x:nx,z:nz,key}}}
+   if(!best)break;
+   x=best.x;z=best.z;visited.add(best.key);
+   pts.push(new THREE.Vector3(x,bestH+.1,z));
+   if(Math.abs(x)>44||Math.abs(z)>44)break;
+  }
+  if(pts.length>5){const curve=new THREE.CatmullRomCurve3(pts);ground.add(new THREE.Mesh(new THREE.TubeGeometry(curve,pts.length*3,.10,5,false),mat));}
+ }
+}
 function pickGround(ev){const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(ground.children,true);if(!hits.length)return;let p=hits[0].point;if(p.y<-.1){toast('Choose land rather than open water');return}selected={x:clamp(p.x,-44,44),z:clamp(p.z,-44,44),y:terrainAt(p.x,p.z)};showMarker();document.getElementById('hint').style.display='none';document.getElementById('found').disabled=!!settlement;let nearbyWater=0;for(let a=-3;a<=3;a+=1)for(let b=-3;b<=3;b+=1)if(terrainAt(p.x+a,p.z+b)<.2)nearbyWater++;let grade=selected.y>12?'Steep mountain terrain':selected.y>7?'Highland terrain':selected.y<.8?'Coastal or river lowland':'Open inland terrain';document.getElementById('selection').textContent=grade+' · '+selected.x.toFixed(1)+' km, '+selected.z.toFixed(1)+' km';document.getElementById('settlementinfo').textContent=(nearbyWater>7?'Good water access. ':'')+(selected.y>9?'Building here will be difficult. ':'')+'Found your first settlement at this location.'}
 function showMarker(){clearGroup(overlay);if(!selected)return;let g=new THREE.RingGeometry(.55,.8,32);let m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffe4a1,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(selected.x,selected.y+.2,selected.z);overlay.add(m);let stem=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.8,8),new THREE.MeshBasicMaterial({color:0xffe4a1}));stem.position.set(selected.x,selected.y+1.05,selected.z);overlay.add(stem)}
 function foundSettlement(){if(!selected||settlement)return;settlement={x:selected.x,z:selected.z,name:'New Hope',level:'Hamlet',founded:day};population=24;let hub=building(selected.x,selected.z,1.1,0xc7b68d);hub.scale.set(1.6,1,1.6);buildings.push(hub);makeRoad(selected.x,selected.z,selected.x+2.4,selected.z);for(let i=0;i<5;i++)addBuilding();document.getElementById('found').disabled=true;document.getElementById('hint').style.display='none';document.getElementById('selection').textContent='New Hope · Hamlet';document.getElementById('settlementinfo').textContent='Your settlement is founded. Unpause time to let the town develop.';toast('New Hope founded. The town is yours to grow.');updateHUD()}
@@ -46,7 +67,23 @@ function addBuilding(){if(!settlement)return;let angle=hash(day+buildings.length
 function simulate(dt){if(!settlement)return;day+=dt;let growth=Math.max(0,Math.floor(day/12)-Math.floor((day-dt)/12));for(let i=0;i<growth;i++){population+=Math.max(2,Math.floor(population*.025));if(buildings.length<180)addBuilding()}let years=Math.floor(day/365)+1;settlement.level=population>5000?'City':population>1200?'Large town':population>250?'Town':'Hamlet';updateHUD()}
 function updateHUD(){document.getElementById('date').textContent='DAY '+String(Math.floor(day)).padStart(3,'0')+' · YEAR '+String(Math.floor((day-1)/365)+1).padStart(2,'0');document.getElementById('population').textContent='POPULATION '+population.toLocaleString();document.getElementById('area').textContent='LAND 8,100 KM²';if(settlement){document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;document.getElementById('settlementinfo').textContent=population.toLocaleString()+' residents · '+buildings.length+' structures · '+roads.length+' roads.'}}
 function toast(s){let el=document.getElementById('toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d'].includes(k)){keys.add(k);e.preventDefault()}});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+addEventListener('blur',()=>keys.clear());
+function moveCamera(dt){
+ let forward=new THREE.Vector3(controls.target.x-camera.position.x,0,controls.target.z-camera.position.z).normalize();
+ let right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
+ let move=new THREE.Vector3();
+ if(keys.has('w'))move.add(forward);if(keys.has('s'))move.sub(forward);
+ if(keys.has('d'))move.add(right);if(keys.has('a'))move.sub(right);
+ if(move.lengthSq()){
+  move.normalize().multiplyScalar(Math.max(8,camera.position.distanceTo(controls.target)*.22)*dt);
+  const nx=clamp(controls.target.x+move.x,-43,43),nz=clamp(controls.target.z+move.z,-43,43);
+  move.set(nx-controls.target.x,0,nz-controls.target.z);
+  camera.position.add(move);controls.target.add(move);
+ }
+}
 renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===0)pickGround(e)});document.getElementById('found').onclick=foundSettlement;document.getElementById('pause').onclick=()=>{paused=!paused;document.getElementById('pause').textContent=paused?'Resume':'Pause'};document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.classList.toggle('primary',x===b));toast('Simulation speed '+speed+'×')});document.getElementById('reset').onclick=()=>{makeWorld();paused=true;document.getElementById('pause').textContent='Resume'};
-function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-lastTick)/1000,.1);lastTick=t;if(!paused)simulate(dt*speed*5);controls.update();renderer.render(scene,camera)}makeWorld();requestAnimationFrame(animate);
+function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-lastTick)/1000,.1);lastTick=t;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();renderer.render(scene,camera)}makeWorld();requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
