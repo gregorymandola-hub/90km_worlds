@@ -461,8 +461,8 @@ function simulate(dt){
  // Start adding homes before the settlement reaches its limit; construction is faster
  // in a small village, then lengthens as the settlement becomes more established.
  const residentialCount=buildings.length-1;
- if(population>=housingCapacity*.78&&residentialCount+constructionSites.length<180){
-  if(pendingConstruction<=0&&constructionSites.length===0)pendingConstruction=45+hash(Math.floor(day),seed)*45;
+ if(population>=housingCapacity*.78&&residentialCount+constructionSites.length<180&&constructionSites.length===0){
+  if(pendingConstruction<=0)pendingConstruction=45+hash(Math.floor(day),seed)*45;
   pendingConstruction-=dt;
   if(pendingConstruction<=0){
    if(addBuilding(false))pendingConstruction=0;
