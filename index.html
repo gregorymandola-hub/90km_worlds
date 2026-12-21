@@ -219,15 +219,49 @@ function addPart(group,geometry,material,x,y,z,rx=0,ry=0,rz=0){
  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,rz);group.add(mesh);return mesh
 }
 function makeShop(x,z,s=.016){
- const g=new THREE.Group(),y=terrainAt(x,z),wood=new THREE.MeshStandardMaterial({color:0x98724b,roughness:1}),dark=new THREE.MeshStandardMaterial({color:0x44382d,roughness:1}),awning=new THREE.MeshStandardMaterial({color:0x9a6546,roughness:1}),stone=new THREE.MeshStandardMaterial({color:0x777064,roughness:1});
+ const variant=shops.length%4;
+ const g=new THREE.Group(),y=terrainAt(x,z);
+ const walls=[0x98724b,0x806044,0xa17c50,0x8b6847];
+ const awnings=[0x9a6546,0x8f3931,0x3f6d59,0xc0a15d];
+ const wood=new THREE.MeshStandardMaterial({color:walls[variant],roughness:1});
+ const dark=new THREE.MeshStandardMaterial({color:0x44382d,roughness:1});
+ const trim=new THREE.MeshStandardMaterial({color:0x30271f,roughness:1});
+ const awning=new THREE.MeshStandardMaterial({color:awnings[variant],roughness:1});
+ const pale=new THREE.MeshStandardMaterial({color:0xd4bd91,roughness:1});
+ const stone=new THREE.MeshStandardMaterial({color:0x777064,roughness:1});
  g.position.set(x,y,z);
- addPart(g,new THREE.BoxGeometry(s*1.05,.0015,s*.9),stone,0,.001,0);
- addPart(g,new THREE.BoxGeometry(s,.012,s*.78),wood,0,.008,0);
- addPart(g,new THREE.BoxGeometry(s*1.12,.002,s*.9),dark,0,.016,0,0,0,.08);
- // Open market frontage and a projecting awning make these read as shops, not homes.
- addPart(g,new THREE.BoxGeometry(s*.72,.007,.003),awning,0,.012,s*.42);
- addPart(g,new THREE.BoxGeometry(s*.62,.006,.003),dark,0,.006,s*.425);
- for(const px of [-s*.43,s*.43])addPart(g,new THREE.BoxGeometry(.0015,.016,.0015),dark,px,.008,s*.4);
+ const w=s*1.42,d=s*1.02,h=s*.72;
+ addPart(g,new THREE.BoxGeometry(w*1.05,.002,d*1.05),stone,0,.001,0);
+ addPart(g,new THREE.BoxGeometry(w,h,d*.82),wood,0,h/2+.002,0);
+ addPart(g,new THREE.BoxGeometry(w*1.12,.003,d*.94),dark,0,h+.004,0,0,0,-.045);
+ // Broad open storefront and a public-facing selling counter.
+ addPart(g,new THREE.BoxGeometry(w*.72,h*.32,.002),trim,0,h*.31,d*.414);
+ addPart(g,new THREE.BoxGeometry(w*.78,.003,d*.2),pale,0,h*.18,d*.53);
+ // Striped market awning.
+ addPart(g,new THREE.BoxGeometry(w*1.08,.003,d*.28),awning,0,h*.76,d*.53,-.12,0,0);
+ for(let i=0;i<5;i++){
+  const px=-w*.48+i*w*.24;
+  addPart(g,new THREE.BoxGeometry(w*.09,.003,d*.285),i%2===0?pale:awning,px,h*.765,d*.53,-.12,0,0);
+ }
+ // Hanging signboard and simple trade emblems.
+ addPart(g,new THREE.BoxGeometry(w*.48,h*.22,.0025),pale,0,h*1.03,d*.425);
+ addPart(g,new THREE.BoxGeometry(w*.52,.002,.003),dark,0,h*1.16,d*.425);
+ for(const px of [-w*.19,w*.19])addPart(g,new THREE.BoxGeometry(.0015,h*.12,.0015),dark,px,h*1.23,d*.425);
+ if(variant===0){
+  addPart(g,new THREE.BoxGeometry(w*.18,.002,.003),pale,0,h*1.03,d*.43);
+  addPart(g,new THREE.BoxGeometry(.002,h*.12,.003),dark,0,h*1.03,d*.43);
+ }else if(variant===1){
+  addPart(g,new THREE.BoxGeometry(w*.2,.002,.003),dark,0,h*1.03,d*.43);
+  addPart(g,new THREE.BoxGeometry(.002,h*.16,.003),dark,0,h*1.03,d*.43);
+ }else if(variant===2){
+  addPart(g,new THREE.SphereGeometry(w*.07,8,6),awning,0,h*1.03,d*.43);
+ }else{
+  addPart(g,new THREE.BoxGeometry(w*.16,h*.12,.003),awning,0,h*1.03,d*.43);
+ }
+ // Outdoor goods display: crates and a small market counter.
+ addPart(g,new THREE.BoxGeometry(w*.2,h*.16,d*.18),dark,-w*.34,h*.08,d*.62);
+ addPart(g,new THREE.BoxGeometry(w*.2,h*.16,d*.18),wood,w*.34,h*.08,d*.62);
+ addPart(g,new THREE.BoxGeometry(w*.42,.002,d*.16),pale,0,h*.12,d*.7);
  city.add(g);shops.push(g);return g
 }
 function makeFarm(x,z,size=.18){
