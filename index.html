@@ -5,26 +5,14 @@
 <title>Living World — City Sandbox</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101a20;color:#edf3ee;font:14px system-ui,-apple-system,sans-serif}canvas{display:block}#brand{position:fixed;top:14px;left:16px;z-index:3;pointer-events:none;text-shadow:0 2px 8px #000}#brand strong{display:block;font-size:17px;letter-spacing:.13em}#brand span{font-size:11px;color:#c4d2c7;letter-spacing:.12em}#hud{position:fixed;top:14px;right:14px;z-index:3;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:65%}.chip,.panel{background:#101b1bdc;border:1px solid #52665b;border-radius:11px;backdrop-filter:blur(9px);box-shadow:0 8px 24px #0005}.chip{padding:8px 11px;font-size:12px;color:#dce8dd}.panel{position:fixed;z-index:3;padding:13px}.panel h2{font-size:13px;letter-spacing:.12em;margin:0 0 10px;color:#d7e4d9}.panel p{font-size:12px;line-height:1.45;color:#bac9bd;margin:7px 0}.panel button{border:1px solid #607766;border-radius:8px;background:#263c32;color:#f2f7f2;padding:9px 11px;font:600 12px system-ui;cursor:pointer}.panel button.primary{background:#d5e4d5;color:#14241a;border-color:#d5e4d5}.panel button:disabled{opacity:.4;cursor:default}#left{left:14px;top:88px;width:220px}#right{right:14px;bottom:14px;width:235px}#bottom{left:50%;transform:translateX(-50%);bottom:14px;display:flex;align-items:center;gap:7px;max-width:calc(100% - 500px)}#bottom button{white-space:nowrap}#hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;pointer-events:none;text-align:center;background:#101b1bd9;border:1px solid #718574;border-radius:14px;padding:15px 18px;max-width:330px;box-shadow:0 8px 30px #0007}#hint strong{display:block;font-size:16px;margin-bottom:5px}#hint span{font-size:12px;color:#d0ded2}#legend{display:grid;grid-template-columns:1fr 1fr;gap:6px 9px;font-size:11px;color:#d1ddd2}.swatch{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}#selection{color:#f0dfb7;min-height:32px}#toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:6;background:#15251e;border:1px solid #839c86;border-radius:9px;padding:9px 13px;opacity:0;transition:opacity .2s;pointer-events:none}#toast.show{opacity:1}.small{font-size:10px!important;color:#91a597!important}@media(max-width:700px){#brand{top:9px;left:10px}#brand strong{font-size:14px}#hud{top:48px;left:10px;right:10px;max-width:none;justify-content:flex-start}.chip{padding:6px 8px;font-size:10px}#left{top:auto;bottom:84px;left:9px;width:178px;padding:10px}#right{right:9px;bottom:84px;width:170px;padding:10px}#bottom{bottom:9px;max-width:calc(100% - 18px);width:calc(100% - 18px);justify-content:center;flex-wrap:wrap}#bottom button{padding:8px;font-size:11px}#hint{top:43%;max-width:280px}.panel h2{font-size:11px}.panel p{font-size:11px}#legend{font-size:10px}}
-
 #locationScreen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 30%,#29443b 0%,#14231f 48%,#0b1415 100%);overflow:auto}#locationWrap{width:min(1040px,100%);margin:auto}#locationEyebrow{font-size:11px;letter-spacing:.22em;color:#b7c8b4;text-transform:uppercase}#locationTitle{font-size:clamp(30px,5vw,54px);line-height:1.02;letter-spacing:-.04em;margin:12px 0 8px}#locationIntro{max-width:620px;color:#b9c9bd;line-height:1.55;margin:0 0 26px}.locationGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.locationCard{min-height:220px;border:1px solid #52695a;border-radius:14px;background:linear-gradient(160deg,#263b32,#17241f);padding:16px;display:flex;flex-direction:column;justify-content:space-between}.locationCard.active{border-color:#d1dfbd;box-shadow:0 0 0 1px #d1dfbd55,inset 0 0 35px #b7d2a015}.locationCard.disabled{opacity:.48;background:#18211e}.locationNumber{font-size:10px;letter-spacing:.16em;color:#aebfae}.locationName{font-size:18px;font-weight:700;margin:16px 0 6px}.locationDetail{font-size:11px;line-height:1.45;color:#bdcbbf}.locationStatus{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#c8d6b7;margin-top:18px}.locationCard.disabled .locationStatus{color:#9ca9a0}.locationActions{display:flex;align-items:center;gap:14px;margin-top:20px}.locationActions button{border:1px solid #d6e2c9;background:#d6e2c9;color:#14231b;border-radius:9px;padding:13px 20px;font:700 13px system-ui;cursor:pointer}.locationFoot{font-size:11px;color:#84998c}@media(max-width:800px){.locationGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.locationCard{min-height:150px}.locationCard:first-child{grid-column:span 2}}@media(max-width:430px){#locationScreen{padding:18px}.locationGrid{gap:8px}.locationCard{padding:12px;min-height:142px}.locationName{font-size:15px}}
-@media(max-width:700px){
- #left,#right{display:none!important;visibility:hidden!important;pointer-events:none!important}
- body.mobile-panels #left,body.mobile-panels #right{display:block!important;visibility:visible!important;pointer-events:auto!important;left:8px;right:8px;width:auto;max-height:34dvh;overflow:auto}
- body.mobile-panels #left{top:88px;bottom:auto}
- body.mobile-panels #right{top:auto;bottom:66px}
- #mobilePanels{display:block!important;visibility:visible!important}
- #bottom{left:8px;right:8px;bottom:8px;transform:none;width:auto;max-width:none;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:6px;gap:5px}
- #bottom button{flex:0 0 auto;min-height:40px;padding:9px 12px;font-size:12px}
- #hint{top:48%;max-width:min(280px,calc(100vw - 36px))}
- #brand{max-width:50%}
- #hud{left:auto;right:8px;top:10px;max-width:48%;justify-content:flex-end}
- .chip{font-size:9px;padding:5px 6px}
-}
+@media(max-width:700px){#left,#right{display:none!important;visibility:hidden!important;pointer-events:none!important}body.mobile-panels #left,body.mobile-panels #right{display:block!important;visibility:visible!important;pointer-events:auto!important;left:8px;right:8px;width:auto;max-height:34dvh;overflow:auto}body.mobile-panels #left{top:88px;bottom:auto}body.mobile-panels #right{top:auto;bottom:66px}#mobilePanels{display:block!important;visibility:visible!important}#bottom{left:8px;right:8px;bottom:8px;transform:none;width:auto;max-width:none;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:6px;gap:5px}#bottom button{flex:0 0 auto;min-height:40px;padding:9px 12px;font-size:12px}#hint{top:48%;max-width:min(280px,calc(100vw - 36px))}#brand{max-width:50%}#hud{left:auto;right:8px;top:10px;max-width:48%;justify-content:flex-end}.chip{font-size:9px;padding:5px 6px}}
 @media(min-width:701px){#mobilePanels{display:none}}
 </style>
 </head>
 <body>
-<div id="locationScreen"><div id="locationWrap"><div id="locationEyebrow">90 × 90 KM WORLD SIMULATION</div><div id="locationTitle">Choose your world.</div><p id="locationIntro">Five real-world regions are planned for the first release. Only the home region is available while its geographic data is being prepared.</p><div class="locationGrid"><div class="locationCard active"><div><div class="locationNumber">01 / AVAILABLE TO BUILD</div><div class="locationName">Home · Cape Fear</div><div class="locationDetail">Castle Hayne, North Carolina<br>90 × 90 km · centered on home</div></div><div class="locationStatus">Available · First region</div></div><div class="locationCard disabled"><div><div class="locationNumber">02 / FUTURE REGION</div><div class="locationName">Amazon Basin</div><div class="locationDetail">Brazil · rainforest and river systems</div></div><div class="locationStatus">Work in progress · Locked</div></div><div class="locationCard disabled"><div><div class="locationNumber">03 / FUTURE REGION</div><div class="locationName">Swiss Alps</div><div class="locationDetail">Switzerland · alpine mountains and valleys</div></div><div class="locationStatus">Work in progress · Locked</div></div><div class="locationCard disabled"><div><div class="locationNumber">04 / FUTURE REGION</div><div class="locationName">Grand Canyon</div><div class="locationDetail">Arizona · canyon and plateau country</div></div><div class="locationStatus">Work in progress · Locked</div></div><div class="locationCard disabled"><div><div class="locationNumber">05 / FUTURE REGION</div><div class="locationName">South Island</div><div class="locationDetail">New Zealand · glacial lakes and mountains</div></div><div class="locationStatus">Work in progress · Locked</div></div></div><div class="locationActions"><button id="loadHome">Load Home Region</button><span class="locationFoot">Other regions cannot be selected yet.</span></div><div id="loadStatus" role="status" aria-live="polite" style="margin:10px 2px;color:#d8e4d2;font-size:13px;line-height:1.45"></div></div></div><div id="brand"><span>90 × 90 KM CITY SANDBOX</span><strong>LIVING WORLD</strong></div><button id="mobilePanels" aria-expanded="false" style="display:none;position:fixed;z-index:8;right:10px;top:82px;border:1px solid #718574;border-radius:9px;background:#15251e;color:#f2f7f2;padding:10px 14px;font:600 12px system-ui">Show panels</button>
+<div id="locationScreen"><div id="locationWrap"><div id="locationEyebrow">90 × 90 KM WORLD SIMULATION</div><div id="locationTitle">Choose your world.</div><p id="locationIntro">Five real-world regions are planned for the first release. Only the home region is available while its geographic data is being prepared.</p><div class="locationGrid"><div class="locationCard active"><div><div class="locationNumber">01 / AVAILABLE TO BUILD</div><div class="locationName">Home · Cape Fear</div><div class="locationDetail">Castle Hayne, North Carolina<br>90 × 90 km · centered on home</div></div><div class="locationStatus">Available · First region</div></div><div class="locationCard disabled"><div><div class="locationNumber">02 / FUTURE REGION</div><div class="locationName">Amazon Basin</div><div class="locationDetail">Brazil · rainforest and river systems</div></div><div class="locationStatus">Work in progress · Locked</div></div><div class="locationCard disabled"><div><div class="locationNumber">03 / FUTURE REGION</div><div class="locationName">Swiss Alps</div><div class="locationDetail">Switzerland · alpine mountains and valleys</div></div><div class="locationStatus">Work in progress · Locked</div></div><div class="locationCard disabled"><div><div class="locationNumber">04 / FUTURE REGION</div><div class="locationName">Grand Canyon</div><div class="locationDetail">Arizona · canyon and plateau country</div></div><div class="locationStatus">Work in progress · Locked</div></div><div class="locationCard disabled"><div><div class="locationNumber">05 / FUTURE REGION</div><div class="locationName">South Island</div><div class="locationDetail">New Zealand · glacial lakes and mountains</div></div><div class="locationStatus">Work in progress · Locked</div></div></div><div class="locationActions"><button id="loadHome">Load Home Region</button><span class="locationFoot">Other regions cannot be selected yet.</span></div><div id="loadStatus" role="status" aria-live="polite" style="margin:10px 2px;color:#d8e4d2;font-size:13px;line-height:1.45"></div></div></div>
+<div id="brand"><span>90 × 90 KM CITY SANDBOX</span><strong>LIVING WORLD</strong></div><button id="mobilePanels" aria-expanded="false" style="display:none;position:fixed;z-index:8;right:10px;top:82px;border:1px solid #718574;border-radius:9px;background:#15251e;color:#f2f7f2;padding:10px 14px;font:600 12px system-ui">Show panels</button>
 <div id="hud"><div class="chip" id="date">DAY 001 · YEAR 01</div><div class="chip" id="population">POPULATION 0</div><div class="chip" id="area">LAND 8,100 KM²</div></div>
 <div id="left" class="panel"><h2>WORLD OVERVIEW</h2><p id="worldinfo">A new, untouched landscape. Choose a place near fresh water or a coast to found your first settlement.</p><div id="legend"><div><i class="swatch" style="background:#c5b88b"></i>Beach</div><div><i class="swatch" style="background:#91a96c"></i>Grassland</div><div><i class="swatch" style="background:#527b4e"></i>Forest</div><div><i class="swatch" style="background:#b4a17b"></i>Drylands</div><div><i class="swatch" style="background:#718078"></i>Highlands</div><div><i class="swatch" style="background:#e1e5dc"></i>Mountain</div></div><p class="small">Click map to focus · WASD to move · drag to orbit · scroll to zoom · right-click drag to pan</p></div>
 <div id="right" class="panel"><h2>SETTLEMENT</h2><div id="selection">No settlement founded.</div><p id="settlementinfo">Click a suitable point on the map to place your first town center.</p><button id="found" class="primary" disabled>Found settlement here</button><p class="small">Your first settlement needs a location. Roads, homes, shops and services will grow over time.</p></div>
@@ -34,8 +22,7 @@
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
-
-const WORLD=90, HALF=WORLD/2, SEG=720;
+const WORLD=90,HALF=WORLD/2,SEG=720;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb3bf);scene.fog=new THREE.Fog(0x9bb3bf,105,205);
 const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.005,500);camera.position.set(75,82,92);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','World map. Click to focus, then use WASD to move.');renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;document.body.appendChild(renderer.domElement);
@@ -47,187 +34,61 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
 function noise(x,z){let ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;fx=fx*fx*(3-2*fx);fz=fz*fz*(3-2*fz);let a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz}
 function fbm(x,z){let v=0,a=.55,f=1;for(let i=0;i<5;i++){v+=noise(x*f,z*f)*a;f*=2.03;a*=.5}return v}
-function coastZ(x){
- // A single fixed coastline, shaped after the broad bends and river outlets
- // visible in NASA's Cape Fear / New River coastal satellite reference.
- const broad=3.2*Math.sin(x*.052+1.15)+1.65*Math.sin(x*.119-0.7);
- const headlands=1.05*Math.sin(x*.235+1.8)+.48*Math.sin(x*.41-.4);
- const irregular=(noise(x*.052+seed*.001,23)-.5)*1.35;
- // Two subtle coastal embayments around the river mouths; the river mouths
- // themselves are carved into the coast below.
- const bayA=-1.15*Math.exp(-Math.pow((x+21)/5.5,2));
- const bayB=-.85*Math.exp(-Math.pow((x-21)/7.0,2));
- return 34+broad+headlands+irregular+bayA+bayB;
-}
-function buildRiverGuide(){
-  // No hand-drawn or procedurally invented river centerlines.
-  // The river network is loaded from USGS NHD geometry in makeRivers().
-  riverGuide=[];
-}
-function riverDistance(x,z){
- let best=1e9,bestT=0;
- for(let i=0;i<riverGuide.length-1;i++){
-  const a=riverGuide[i],b=riverGuide[i+1],dx=b.x-a.x,dz=b.z-a.z;
-  const u=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1);
-  const ex=x-(a.x+dx*u),ez=z-(a.z+dz*u),d=Math.hypot(ex,ez);
-  if(d<best){best=d;bestT=a.t+(b.t-a.t)*u}
- }
- return {distance:best,t:bestT};
-}
+function coastZ(x){const broad=3.2*Math.sin(x*.052+1.15)+1.65*Math.sin(x*.119-.7),headlands=1.05*Math.sin(x*.235+1.8)+.48*Math.sin(x*.41-.4),irregular=(noise(x*.052+seed*.001,23)-.5)*1.35,bayA=-1.15*Math.exp(-Math.pow((x+21)/5.5,2)),bayB=-.85*Math.exp(-Math.pow((x-21)/7,2));return 34+broad+headlands+irregular+bayA+bayB}
+function buildRiverGuide(){riverGuide=[]}
+function riverDistance(x,z){let best=1e9,bestT=0;for(let i=0;i<riverGuide.length-1;i++){const a=riverGuide[i],b=riverGuide[i+1],dx=b.x-a.x,dz=b.z-a.z,u=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1),ex=x-(a.x+dx*u),ez=z-(a.z+dz*u),d=Math.hypot(ex,ez);if(d<best){best=d;bestT=a.t+(b.t-a.t)*u}}return {distance:best,t:bestT}}
 async function loadElevationGrid(){
  if(elevationPixels)return;
- // Load the locally hosted, preprocessed 4096px USGS 3DEP heightmap.
- // RGB stores a 16-bit centimetre elevation (R high byte, G low byte),
- // while blue=255 marks ocean/no-data. This avoids fragile remote TIFF decoding.
- const response=await fetch("./data/cape_fear_heightmap_4096.png",{cache:"force-cache"});
- if(!response.ok)throw new Error("Cape Fear heightmap is missing (HTTP "+response.status+"). Upload the processed PNG to data/cape_fear_heightmap_4096.png in the repository.");
- const bitmap=await createImageBitmap(await response.blob());
- if(bitmap.width!==4096||bitmap.height!==4096)throw new Error("Cape Fear heightmap must be 4096 × 4096 pixels.");
- const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
- const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(bitmap,0,0);bitmap.close?.();
- const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+ const response=await fetch("./data/cape_fear_heightmap_4096.png",{cache:"force-cache"});if(!response.ok)throw new Error("Cape Fear heightmap is missing (HTTP "+response.status+").");
+ const bitmap=await createImageBitmap(await response.blob());if(bitmap.width!==4096||bitmap.height!==4096)throw new Error("Cape Fear heightmap must be 4096 × 4096 pixels.");
+ const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(bitmap,0,0);bitmap.close?.();const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
  const values=new Float32Array(canvas.width*canvas.height);let lowestLand=Infinity,highestLand=-Infinity;
- for(let i=0,j=0;i<values.length;i++,j+=4){
-  if(pixels[j+2]===255){values[i]=-1;continue}
-  const encoded=(pixels[j]<<8)|pixels[j+1];
-  const meters=encoded/100;
-  values[i]=meters;
-  if(pixels[j+2]!==255&&meters<lowestLand)lowestLand=meters;
-  if(meters>highestLand)highestLand=meters;
- }
+ for(let i=0,j=0;i<values.length;i++,j+=4){if(pixels[j+2]===255){values[i]=-1;continue}const meters=((pixels[j]<<8)|pixels[j+1])/100;values[i]=meters;if(meters<lowestLand)lowestLand=meters;if(meters>highestLand)highestLand=meters}
  if(!Number.isFinite(lowestLand))throw new Error("Heightmap contains no valid land elevations.");
- elevationBaselineMeters=-0.01; // Land at the exact shoreline datum remains land; masked water is -1m.
- values.width=canvas.width;values.height=canvas.height;elevationPixels=values;
- console.info("Cape Fear 3DEP heightmap loaded",{width:values.width,height:values.height,baselineMeters:lowestLand,highestMeters:highestLand});
+ elevationBaselineMeters=-0.01;values.width=canvas.width;values.height=canvas.height;elevationPixels=values;
+ console.info("Cape Fear USGS 3DEP loaded",{width:values.width,height:values.height,lowestLand,highestLand});
 }
 function terrainAt(x,z){
  if(!elevationPixels)return 0;
- const w=elevationPixels.width,h=elevationPixels.height;
- const u=clamp((x+HALF)/WORLD,0,1)*(w-1);
- // North-up raster: game Z increases north, image rows increase south.
- const v=(1-clamp((z+HALF)/WORLD,0,1))*(h-1);
- const x0=Math.floor(u),z0=Math.floor(v),x1=Math.min(w-1,x0+1),z1=Math.min(h-1,z0+1);
- const fx=u-x0,fz=v-z0;
- const a=elevationPixels[z0*w+x0],b=elevationPixels[z0*w+x1];
- const c=elevationPixels[z1*w+x0],d=elevationPixels[z1*w+x1];
- const meters=(a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
- if(!Number.isFinite(meters)||meters<=elevationBaselineMeters)return 0;
- return (meters-elevationBaselineMeters)*.22;
+ const w=elevationPixels.width,h=elevationPixels.height,u=clamp((x+HALF)/WORLD,0,1)*(w-1),v=(1-clamp((z+HALF)/WORLD,0,1))*(h-1),x0=Math.floor(u),z0=Math.floor(v),x1=Math.min(w-1,x0+1),z1=Math.min(h-1,z0+1),fx=u-x0,fz=v-z0;
+ const a=elevationPixels[z0*w+x0],b=elevationPixels[z0*w+x1],c=elevationPixels[z1*w+x0],d=elevationPixels[z1*w+x1],raw=(a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
+ // Keep the original shoreline mask, but soften land elevations with a small
+ // Gaussian neighborhood. This removes sharp DEM pixel spikes without
+ // inventing terrain or changing the source elevation file.
+ if(!Number.isFinite(raw)||raw<=elevationBaselineMeters)return 0;
+ const weights=[1,2,1],cx=Math.round(u),cz=Math.round(v);let total=0,weightTotal=0;
+ for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const sx=clamp(cx+ox,0,w-1),sz=clamp(cz+oy,0,h-1),sample=elevationPixels[sz*w+sx];if(sample<=elevationBaselineMeters)continue;const weight=weights[ox+1]*weights[oy+1];total+=sample*weight;weightTotal+=weight}
+ const softened=weightTotal?total/weightTotal:raw;
+ return Math.max(0,(softened-elevationBaselineMeters)*.18);
 }
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
-function biomeColor(x,z,h){
- if(h<=0.001)return new THREE.Color(0x477f91);
- const meters=h/.18;
- if(meters<1.2)return new THREE.Color(0xc7b98f).lerp(new THREE.Color(0x9aab83),smooth(0,1.2,meters));
- const m=moistureAt(x,z);
- const low=new THREE.Color(0x8da77a),wet=new THREE.Color(0x718d68),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x9aaa72);
- let color=low.clone();
- color.lerp(wet,smooth(1.2,4.5,m)*.55);
- color.lerp(pine,smooth(.48,.72,m)*.62);
- color.lerp(upland,smooth(8,18,meters)*.38);
- return color;
-}
+function biomeColor(x,z,h){if(h<=.001)return new THREE.Color(0x477f91);const meters=h/.18;if(meters<1.2)return new THREE.Color(0xc7b98f).lerp(new THREE.Color(0x9aab83),smooth(0,1.2,meters));const m=moistureAt(x,z),low=new THREE.Color(0x8da77a),wet=new THREE.Color(0x718d68),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x9aaa72);let color=low.clone();color.lerp(wet,smooth(1.2,4.5,m)*.55);color.lerp(pine,smooth(.48,.72,m)*.62);color.lerp(upland,smooth(8,18,meters)*.38);return color}
 function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometry?.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
-function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);let c=biomeColor(x,z,h);colors.push(c.r,c.g,c.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});const mesh=new THREE.Mesh(geo,mat);ground.add(mesh);makeWater();makeRivers();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated');}
-function makeWater(){const positions=[],step=.25;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){let h=terrainAt(x+step/2,z+step/2);if(h<=0.001){let y=-.035;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));mesh.position.y=.008;mesh.userData.isWater=true;ground.add(mesh)}
+function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();ground.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})));makeWater();makeRivers();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated')}
+function makeWater(){const positions=[],step=.25;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){if(terrainAt(x+step/2,z+step/2)<=.001){const y=0;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));mesh.position.y=.045;mesh.userData.isWater=true;ground.add(mesh)}
 async function makeRivers(){
- // Current USGS 3D Hydrography Program service (NHD is retired).
- const source="https://3dhp.nationalmap.gov/arcgis/rest/services/usgs_3dhp_all/FeatureServer/50/query";
- const west=-78.56,east=-77.52,south=33.81,north=34.67;
- const centerLon=(west+east)/2,centerLat=(south+north)/2;
- const scaleX=WORLD/((east-west)*111.32*Math.cos(centerLat*Math.PI/180));
- const scaleZ=WORLD/((north-south)*111.32);
- const toWorld=([lon,lat])=>[(lon-centerLon)*111.32*Math.cos(centerLat*Math.PI/180)*scaleX,-(lat-centerLat)*111.32*scaleZ];
- const bounds=JSON.stringify({xmin:west,ymin:south,xmax:east,ymax:north,spatialReference:{wkid:4326}});
- const riverMat=new THREE.MeshStandardMaterial({color:0x247d9c,roughness:.24,metalness:0,side:THREE.DoubleSide});
- const network=new THREE.Group();network.name="USGS 3DHP flowlines";ground.add(network);
- const params=new URLSearchParams({
-  where:"featuretype IN (1,2,3)",
-  geometry:bounds,geometryType:"esriGeometryEnvelope",inSR:"4326",spatialRel:"esriSpatialRelIntersects",
-  outFields:"gnisidlabel,featuretype,featuretypelabel,lengthkm,streamorder",
-  returnGeometry:"true",returnZ:"false",returnM:"false",outSR:"4326",
-  resultRecordCount:"2000",orderByFields:"OBJECTID",f:"geojson"
- });
- try{
-  let offset=0,features=[],pageCount=0;
-  for(let page=0;page<12;page++){
-   params.set("resultOffset",String(offset));
-   const response=await fetch(source+"?"+params.toString(),{headers:{Accept:"application/geo+json,application/json"}});
-   if(!response.ok)throw new Error("USGS 3DHP returned HTTP "+response.status);
-   const data=await response.json();
-   if(data.error)throw new Error(data.error.message||"USGS 3DHP query failed");
-   const batch=data.features||[];features.push(...batch);pageCount++;
-   if(batch.length<2000)break;
-   offset+=batch.length;
-  }
-  let rendered=0,totalPoints=0;
-  for(const feature of features){
-   const geom=feature.geometry,props=feature.properties||{};
-   if(!geom||!geom.coordinates)continue;
-   const type=Number(props.featuretype??props.FEATURETYPE);
-   if(![1,2,3].includes(type))continue;
-   const paths=geom.type==="MultiLineString"?geom.coordinates:[geom.coordinates];
-   const name=props.gnisidlabel||props.GNISIDLABEL||props.featuretypelabel||"USGS flowline";
-   const length=Number(props.lengthkm??props.LENGTHKM??0);
-   const order=Number(props.streamorder??props.STREAMORDER??1);
-   const width=clamp(.055+Math.sqrt(Math.max(length,.02))*.018+Math.max(0,order-1)*.025,.065,.38);
-   for(const path of paths){
-    if(!path||path.length<2)continue;
-    const pts=path.map(toWorld).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));
-    if(pts.length<2)continue;totalPoints+=pts.length;
-    const verts=[],faces=[];
-    for(let i=0;i<pts.length;i++){
-     const p=pts[i],prev=pts[Math.max(0,i-1)],next=pts[Math.min(pts.length-1,i+1)];
-     const dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len;
-     const lx=p[0]+nx*width,lz=p[1]+nz*width,rx=p[0]-nx*width,rz=p[1]-nz*width;
-     const ly=Math.max(.025,terrainAt(lx,lz)+.025),ry=Math.max(.025,terrainAt(rx,rz)+.025);
-     verts.push(lx,ly,lz,rx,ry,rz);
-     if(i<pts.length-1){const k=i*2;faces.push(k,k+1,k+2,k+1,k+3,k+2)}
-    }
-    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));g.setIndex(faces);g.computeVertexNormals();
-    const mesh=new THREE.Mesh(g,riverMat);mesh.userData.riverName=name;network.add(mesh);rendered++;
-   }
-  }
-  console.info("USGS 3DHP flowlines:",{features:features.length,rendered,points:totalPoints,pages:pageCount});
-  if(rendered)toast("Loaded "+rendered+" USGS 3DHP waterways");
-  else toast("USGS 3DHP returned no flowlines inside the selected map");
- }catch(err){
-  console.error("USGS 3DHP flowline load failed:",err);
-  toast("USGS waterway data failed: "+(err.message||"network error"));
- }
+ const source="https://3dhp.nationalmap.gov/arcgis/rest/services/usgs_3dhp_all/FeatureServer/50/query",west=-78.56,east=-77.52,south=33.81,north=34.67,centerLon=(west+east)/2,centerLat=(south+north)/2,scaleX=WORLD/((east-west)*111.32*Math.cos(centerLat*Math.PI/180)),scaleZ=WORLD/((north-south)*111.32),toWorld=([lon,lat])=>[(lon-centerLon)*111.32*Math.cos(centerLat*Math.PI/180)*scaleX,-(lat-centerLat)*111.32*scaleZ],bounds=JSON.stringify({xmin:west,ymin:south,xmax:east,ymax:north,spatialReference:{wkid:4326}}),riverMat=new THREE.MeshStandardMaterial({color:0x247d9c,roughness:.24,metalness:0,side:THREE.DoubleSide}),network=new THREE.Group();network.name="USGS 3DHP flowlines";ground.add(network);
+ const params=new URLSearchParams({where:"featuretype IN (1,2,3)",geometry:bounds,geometryType:"esriGeometryEnvelope",inSR:"4326",spatialRel:"esriSpatialRelIntersects",outFields:"gnisidlabel,featuretype,featuretypelabel,lengthkm,streamorder",returnGeometry:"true",returnZ:"false",returnM:"false",outSR:"4326",resultRecordCount:"2000",orderByFields:"OBJECTID",f:"geojson"});
+ try{let offset=0,features=[],pageCount=0;for(let page=0;page<12;page++){params.set("resultOffset",String(offset));const response=await fetch(source+"?"+params.toString(),{headers:{Accept:"application/geo+json,application/json"}});if(!response.ok)throw new Error("USGS 3DHP returned HTTP "+response.status);const data=await response.json();if(data.error)throw new Error(data.error.message||"USGS 3DHP query failed");const batch=data.features||[];features.push(...batch);pageCount++;if(batch.length<2000)break;offset+=batch.length}
+ let rendered=0,totalPoints=0;for(const feature of features){const geom=feature.geometry,props=feature.properties||{};if(!geom||!geom.coordinates)continue;const type=Number(props.featuretype??props.FEATURETYPE);if(![1,2,3].includes(type))continue;const paths=geom.type==="MultiLineString"?geom.coordinates:[geom.coordinates],name=props.gnisidlabel||props.GNISIDLABEL||props.featuretypelabel||"USGS flowline",length=Number(props.lengthkm??props.LENGTHKM??0),order=Number(props.streamorder??props.STREAMORDER??1),width=clamp(.055+Math.sqrt(Math.max(length,.02))*.018+Math.max(0,order-1)*.025,.065,.38);for(const path of paths){if(!path||path.length<2)continue;const pts=path.map(toWorld).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));if(pts.length<2)continue;totalPoints+=pts.length;const verts=[],faces=[];for(let i=0;i<pts.length;i++){const p=pts[i],prev=pts[Math.max(0,i-1)],next=pts[Math.min(pts.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len,lx=p[0]+nx*width,lz=p[1]+nz*width,rx=p[0]-nx*width,rz=p[1]-nz*width,ly=Math.max(.07,terrainAt(lx,lz)+.025),ry=Math.max(.07,terrainAt(rx,rz)+.025);verts.push(lx,ly,lz,rx,ry,rz);if(i<pts.length-1){const k=i*2;faces.push(k,k+1,k+2,k+1,k+3,k+2)}}const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));g.setIndex(faces);g.computeVertexNormals();const mesh=new THREE.Mesh(g,riverMat);mesh.userData.riverName=name;network.add(mesh);rendered++}}
+ console.info("USGS 3DHP flowlines:",{features:features.length,rendered,points:totalPoints,pages:pageCount});if(rendered)toast("Loaded "+rendered+" USGS 3DHP waterways");else toast("USGS 3DHP returned no flowlines inside the selected map")
+ }catch(err){console.error("USGS 3DHP flowline load failed:",err);toast("USGS waterway data failed: "+(err.message||"network error"))}
 }
-function pickGround(ev){const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(ground.children,true);if(!hits.length)return;if(hits[0].object.userData.isWater){toast('Choose land rather than open water');return}let p=hits[0].point;if(terrainAt(p.x,p.z)<=0){toast('Choose land rather than open water');return}selected={x:clamp(p.x,-44,44),z:clamp(p.z,-44,44),y:terrainAt(p.x,p.z)};showMarker();document.getElementById('hint').style.display='none';document.getElementById('found').disabled=!!settlement;let nearbyWater=0;for(let a=-3;a<=3;a+=1)for(let b=-3;b<=3;b+=1)if(terrainAt(p.x+a,p.z+b)<.2)nearbyWater++;let grade=selected.y>12?'Steep mountain terrain':selected.y>7?'Highland terrain':selected.y<.8?'Coastal or river lowland':'Open inland terrain';document.getElementById('selection').textContent=grade+' · '+selected.x.toFixed(1)+' km, '+selected.z.toFixed(1)+' km';document.getElementById('settlementinfo').textContent=(nearbyWater>7?'Good water access. ':'')+(selected.y>9?'Building here will be difficult. ':'')+'Found your first settlement at this location.'}
-function showMarker(){clearGroup(overlay);if(!selected)return;let g=new THREE.RingGeometry(.025,.04,32);let m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffe4a1,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(selected.x,selected.y+.002,selected.z);overlay.add(m);let stem=new THREE.Mesh(new THREE.CylinderGeometry(.002,.002,.06,8),new THREE.MeshBasicMaterial({color:0xffe4a1}));stem.position.set(selected.x,selected.y+.035,selected.z);overlay.add(stem)}
-function foundSettlement(){if(!selected||settlement)return;settlement={x:selected.x,z:selected.z,name:'New Hope',level:'Hamlet',founded:day};population=24;let hub=building(selected.x,selected.z,.045,0xc7b68d);hub.scale.set(1.6,1,1.6);buildings.push(hub);makeRoad(selected.x,selected.z,selected.x+.15,selected.z);for(let i=0;i<5;i++)addBuilding();document.getElementById('found').disabled=true;document.getElementById('hint').style.display='none';document.getElementById('selection').textContent='New Hope · Hamlet';document.getElementById('settlementinfo').textContent='Your settlement is founded. Unpause time to let the town develop.';toast('New Hope founded. The town is yours to grow.');updateHUD()}
-function building(x,z,s,color){let h=.006+hash(Math.round(x*100),Math.round(z*100))*.012;let geo=new THREE.BoxGeometry(s,h,s);let mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:.9}));mesh.position.set(x,terrainAt(x,z)+h/2,z);city.add(mesh);return mesh}
-function makeRoad(x1,z1,x2,z2){let pts=[new THREE.Vector3(x1,terrainAt(x1,z1)+.008,z1),new THREE.Vector3(x2,terrainAt(x2,z2)+.008,z2)];let mesh=new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(...pts),2,.006,5,false),new THREE.MeshStandardMaterial({color:0x756e60,roughness:1}));city.add(mesh);roads.push(mesh)}
-function addBuilding(){if(!settlement)return;let angle=hash(day+buildings.length,seed)*Math.PI*2,dist=.08+Math.sqrt(buildings.length)*.055,x=settlement.x+Math.cos(angle)*dist,z=settlement.z+Math.sin(angle)*dist,h=terrainAt(x,z);if(h<.5||h>9)return;let s=.012+hash(buildings.length,day)*.018,col=buildings.length%7===0?0x9b775b:buildings.length%4===0?0xb9aa8e:0xc8c2ad;let b=building(x,z,s,col);buildings.push(b);if(buildings.length%3===0)makeRoad(settlement.x,settlement.z,x,z)}
-function simulate(dt){if(!settlement)return;day+=dt;let growth=Math.max(0,Math.floor(day/12)-Math.floor((day-dt)/12));for(let i=0;i<growth;i++){population+=Math.max(2,Math.floor(population*.025));if(buildings.length<180)addBuilding()}let years=Math.floor(day/365)+1;settlement.level=population>5000?'City':population>1200?'Large town':population>250?'Town':'Hamlet';updateHUD()}
+function pickGround(ev){const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(ground.children,true);if(!hits.length)return;if(hits[0].object.userData.isWater){toast('Choose land rather than open water');return}const p=hits[0].point;if(terrainAt(p.x,p.z)<=0){toast('Choose land rather than open water');return}selected={x:clamp(p.x,-44,44),z:clamp(p.z,-44,44),y:terrainAt(p.x,p.z)};showMarker();document.getElementById('hint').style.display='none';document.getElementById('found').disabled=!!settlement;let nearbyWater=0;for(let a=-3;a<=3;a+=1)for(let b=-3;b<=3;b+=1)if(terrainAt(p.x+a,p.z+b)<.2)nearbyWater++;const grade=selected.y>12?'Steep mountain terrain':selected.y>7?'Highland terrain':selected.y<.8?'Coastal or river lowland':'Open inland terrain';document.getElementById('selection').textContent=grade+' · '+selected.x.toFixed(1)+' km, '+selected.z.toFixed(1)+' km';document.getElementById('settlementinfo').textContent=(nearbyWater>7?'Good water access. ':'')+(selected.y>9?'Building here will be difficult. ':'')+'Found your first settlement at this location.'}
+function showMarker(){clearGroup(overlay);if(!selected)return;const g=new THREE.RingGeometry(.025,.04,32),m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffe4a1,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(selected.x,selected.y+.002,selected.z);overlay.add(m);const stem=new THREE.Mesh(new THREE.CylinderGeometry(.002,.002,.06,8),new THREE.MeshBasicMaterial({color:0xffe4a1}));stem.position.set(selected.x,selected.y+.035,selected.z);overlay.add(stem)}
+function foundSettlement(){if(!selected||settlement)return;settlement={x:selected.x,z:selected.z,name:'New Hope',level:'Hamlet',founded:day};population=24;const hub=building(selected.x,selected.z,.045,0xc7b68d);hub.scale.set(1.6,1,1.6);buildings.push(hub);makeRoad(selected.x,selected.z,selected.x+.15,selected.z);for(let i=0;i<5;i++)addBuilding();document.getElementById('found').disabled=true;document.getElementById('hint').style.display='none';document.getElementById('selection').textContent='New Hope · Hamlet';document.getElementById('settlementinfo').textContent='Your settlement is founded. Unpause time to let the town develop.';toast('New Hope founded. The town is yours to grow.');updateHUD()}
+function building(x,z,s,color){const h=.006+hash(Math.round(x*100),Math.round(z*100))*.012,geo=new THREE.BoxGeometry(s,h,s),mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:.9}));mesh.position.set(x,terrainAt(x,z)+h/2,z);city.add(mesh);return mesh}
+function makeRoad(x1,z1,x2,z2){const pts=[new THREE.Vector3(x1,terrainAt(x1,z1)+.008,z1),new THREE.Vector3(x2,terrainAt(x2,z2)+.008,z2)],mesh=new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(...pts),2,.006,5,false),new THREE.MeshStandardMaterial({color:0x756e60,roughness:1}));city.add(mesh);roads.push(mesh)}
+function addBuilding(){if(!settlement)return;const angle=hash(day+buildings.length,seed)*Math.PI*2,dist=.08+Math.sqrt(buildings.length)*.055,x=settlement.x+Math.cos(angle)*dist,z=settlement.z+Math.sin(angle)*dist,h=terrainAt(x,z);if(h<.5||h>9)return;const s=.012+hash(buildings.length,day)*.018,col=buildings.length%7===0?0x9b775b:buildings.length%4===0?0xb9aa8e:0xc8c2ad,b=building(x,z,s,col);buildings.push(b);if(buildings.length%3===0)makeRoad(settlement.x,settlement.z,x,z)}
+function simulate(dt){if(!settlement)return;day+=dt;const growth=Math.max(0,Math.floor(day/12)-Math.floor((day-dt)/12));for(let i=0;i<growth;i++){population+=Math.max(2,Math.floor(population*.025));if(buildings.length<180)addBuilding()}settlement.level=population>5000?'City':population>1200?'Large town':population>250?'Town':'Hamlet';updateHUD()}
 function updateHUD(){document.getElementById('date').textContent='DAY '+String(Math.floor(day)).padStart(3,'0')+' · YEAR '+String(Math.floor((day-1)/365)+1).padStart(2,'0');document.getElementById('population').textContent='POPULATION '+population.toLocaleString();document.getElementById('area').textContent='LAND 8,100 KM²';if(settlement){document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;document.getElementById('settlementinfo').textContent=population.toLocaleString()+' residents · '+buildings.length+' structures · '+roads.length+' roads.'}}
-function toast(s){let el=document.getElementById('toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
-document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d'].includes(k)){keys.add(k);e.preventDefault()}});
-document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-window.addEventListener('blur',()=>keys.clear());
-function moveCamera(dt){
- let forward=new THREE.Vector3(controls.target.x-camera.position.x,0,controls.target.z-camera.position.z).normalize();
- let right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
- let move=new THREE.Vector3();
- if(keys.has('w'))move.add(forward);if(keys.has('s'))move.sub(forward);
- if(keys.has('d'))move.add(right);if(keys.has('a'))move.sub(right);
- if(move.lengthSq()){
-  move.normalize().multiplyScalar(24*dt);
-  const nx=clamp(controls.target.x+move.x,-43,43),nz=clamp(controls.target.z+move.z,-43,43);
-  move.set(nx-controls.target.x,0,nz-controls.target.z);
-  camera.position.add(move);controls.target.add(move);
- }
-}
+function toast(s){const el=document.getElementById('toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
+document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d'].includes(k)){keys.add(k);e.preventDefault()}});document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
+function moveCamera(dt){const forward=new THREE.Vector3(controls.target.x-camera.position.x,0,controls.target.z-camera.position.z).normalize(),right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize(),move=new THREE.Vector3();if(keys.has('w'))move.add(forward);if(keys.has('s'))move.sub(forward);if(keys.has('d'))move.add(right);if(keys.has('a'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(24*dt);const nx=clamp(controls.target.x+move.x,-43,43),nz=clamp(controls.target.z+move.z,-43,43);move.set(nx-controls.target.x,0,nz-controls.target.z);camera.position.add(move);controls.target.add(move)}}
 renderer.domElement.addEventListener('pointerdown',e=>{renderer.domElement.focus();if(e.button===0)pickGround(e)});document.getElementById('found').onclick=foundSettlement;document.getElementById('pause').onclick=()=>{paused=!paused;document.getElementById('pause').textContent=paused?'Resume':'Pause'};document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.classList.toggle('primary',x===b));toast('Simulation speed '+speed+'×')});document.getElementById('reset').onclick=()=>{makeWorld();paused=true;document.getElementById('pause').textContent='Resume'};
 const mobilePanelsButton=document.getElementById('mobilePanels');mobilePanelsButton?.addEventListener('click',()=>{const open=document.body.classList.toggle('mobile-panels');mobilePanelsButton.textContent=open?'Hide panels':'Show panels';mobilePanelsButton.setAttribute('aria-expanded',String(open))});
-document.getElementById('loadHome').onclick=async()=>{const button=document.getElementById('loadHome');const status=document.getElementById('loadStatus');button.disabled=true;button.textContent='Loading terrain…';if(status)status.textContent='Loading the processed 4K USGS 3DEP terrain…';try{await loadElevationGrid();makeWorld();renderer.domElement.style.visibility='visible';document.getElementById('locationScreen').style.display='none';document.getElementById('worldinfo').textContent='Cape Fear terrain loaded from the original USGS 3DEP elevation tiles.';toast('Cape Fear terrain loaded')}catch(error){console.error('Cape Fear terrain load failed:',error);const message=error&&error.message?error.message:String(error);if(status)status.textContent='Could not load terrain: '+message;toast('Terrain load failed: '+message);button.disabled=false;button.textContent='Try Loading Again'}};
+document.getElementById('loadHome').onclick=async()=>{const button=document.getElementById('loadHome'),status=document.getElementById('loadStatus');button.disabled=true;button.textContent='Loading terrain…';if(status)status.textContent='Loading the processed 4K USGS 3DEP terrain…';try{await loadElevationGrid();makeWorld();renderer.domElement.style.visibility='visible';document.getElementById('locationScreen').style.display='none';document.getElementById('worldinfo').textContent='Cape Fear terrain loaded from the original USGS 3DEP elevation tiles.';toast('Cape Fear terrain loaded')}catch(error){console.error('Cape Fear terrain load failed:',error);const message=error?.message||String(error);if(status)status.textContent='Could not load terrain: '+message;toast('Terrain load failed: '+message);button.disabled=false;button.textContent='Try Loading Again'}};
 renderer.domElement.style.visibility='hidden';
-
-function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-lastTick)/1000,.1);lastTick=t;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();renderer.render(scene,camera)}
-// Keep the world ungenerated until the player explicitly loads the unlocked region.
-requestAnimationFrame(animate);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+function animate(t){requestAnimationFrame(animate);const dt=Math.min((t-lastTick)/1000,.1);lastTick=t;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();renderer.render(scene,camera)}
+requestAnimationFrame(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
