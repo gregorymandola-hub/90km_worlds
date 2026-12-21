@@ -40,7 +40,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.domElement.tab
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=.08;controls.maxDistance=190;
 scene.add(new THREE.HemisphereLight(0xe8f1e9,0x68705b,1.45));const sun=new THREE.DirectionalLight(0xfff1d6,2.0);sun.position.set(-45,85,35);scene.add(sun);
 const ground=new THREE.Group();scene.add(ground);const city=new THREE.Group();scene.add(city);const overlay=new THREE.Group();scene.add(overlay);
-const WORLD_SEED=731942;let riverGuide=[];let streetSegments=[];let heightData=null,elevationPixels=null,hydroMask=null,elevationBaselineMeters=0,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,housingCapacity=0,pendingConstruction=0,food=0,foodCapacity=0,farmBuildTimer=0,shops=[],farms=[],buildings=[],roads=[],lastTick=0;const keys=new Set();
+const WORLD_SEED=731942;let riverGuide=[];let streetSegments=[];let heightData=null,elevationPixels=null,hydroMask=null,elevationBaselineMeters=0,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,housingCapacity=0,pendingConstruction=0,food=0,foodCapacity=0,farmBuildTimer=0,shops=[],farms=[],constructionSites=[],buildings=[],roads=[],lastTick=0;const keys=new Set();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
 function noise(x,z){let ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;fx=fx*fx*(3-2*fx);fz=fz*fz*(3-2*fz);let a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz}
@@ -139,7 +139,7 @@ function makeVegetation(){
  for(const [mesh,count] of [[trunks,nt],[pines,np],[canopies,nc],[shrubs,ns]]){mesh.count=count;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();ground.add(mesh)}
  console.info("Cape Fear dense inland forests",{trees:nt,pines:np,broadleafCanopies:nc,shrubs:ns});
 }
-function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;housingCapacity=0;pendingConstruction=0;food=0;foodCapacity=0;farmBuildTimer=0;shops=[];farms=[];buildings=[];roads=[];streetSegments=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();ground.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})));makeVegetation();makeWater();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated')}
+function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;housingCapacity=0;pendingConstruction=0;food=0;foodCapacity=0;farmBuildTimer=0;shops=[];farms=[];constructionSites=[];buildings=[];roads=[];streetSegments=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();ground.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})));makeVegetation();makeWater();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated')}
 function makeInlandWater(){if(!hydroMask)return;const water=[],cell=.18,w=4096,h=4096;for(let x=-HALF;x<HALF;x+=cell)for(let z=-HALF;z<HALF;z+=cell){const wx=x+cell/2,wz=z+cell/2,px=Math.round((1-(wx+HALF)/WORLD)*(w-1)),pz=Math.round((1-(wz+HALF)/WORLD)*(h-1));if(hydroMask[pz*w+px]){const y=.001;water.push(x,y,z,x+cell,y,z,x+cell,y,z+cell,x,y,z,x+cell,y,z+cell,x,y,z+cell)}}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(water,3));wg.computeVertexNormals();const inland=new THREE.Mesh(wg,new THREE.MeshStandardMaterial({color:0x287f9d,roughness:.22,metalness:0,side:THREE.DoubleSide}));inland.userData.isWater=true;ground.add(inland)}
 function makeWater(){const positions=[],step=.12;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){if(terrainAt(x+step/2,z+step/2)<=.001){const y=0;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));mesh.position.y=.001;mesh.userData.isWater=true;ground.add(mesh);}
 async function makeRivers(){
@@ -344,6 +344,48 @@ function makeRoad(x1,z1,x2,z2){
  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x897b65,roughness:1,side:THREE.DoubleSide}));city.add(mesh);roads.push(mesh);
  streetSegments.push({x1,z1,x2,z2,nx,nz,len});
 }
+function makeConstructionSite(x,z,size,variant,rotation,capacity){
+ const g=new THREE.Group(),y=terrainAt(x,z),w=size*(variant===1?1.12:1),d=size*(variant===2?.78:1),h=size*.53;
+ const timber=new THREE.MeshStandardMaterial({color:0x806044,roughness:1});
+ const dark=new THREE.MeshStandardMaterial({color:0x4d3929,roughness:1});
+ const pale=new THREE.MeshStandardMaterial({color:0x9a7955,roughness:1});
+ g.position.set(x,y,z);g.rotation.y=rotation;
+ const foundation=new THREE.MeshStandardMaterial({color:0x6d6659,roughness:1});
+ addPart(g,new THREE.BoxGeometry(w*1.04,.0015,d*1.04),foundation,0,.0008,0);
+ const frame=new THREE.Group();
+ for(const px of [-w*.48,w*.48])for(const pz of [-d*.48,d*.48])addPart(frame,new THREE.BoxGeometry(.0018,h,.0018),timber,px,h/2,pz);
+ for(const py of [.35,.7,1])addPart(frame,new THREE.BoxGeometry(w, .0018,.0018),dark,0,h*py,-d*.48);
+ for(const px of [-w*.48,w*.48])addPart(frame,new THREE.BoxGeometry(.0018,.0018,d),dark,px,h*.7,0);
+ frame.visible=false;g.add(frame);
+ const walls=new THREE.Group();
+ addPart(walls,new THREE.BoxGeometry(w,h,d),timber,0,h/2,0);
+ walls.visible=false;g.add(walls);
+ const roof=new THREE.Group();
+ const rw=w*.59,rl=d*1.16,rt=size*.045,angle=.62,ry=h+.0015;
+ const roofMat=new THREE.MeshStandardMaterial({color:0x40352d,roughness:1});
+ addPart(roof,new THREE.BoxGeometry(rw,rt,rl),roofMat,-w*.245,ry+rw*.22,0,0,0,angle);
+ addPart(roof,new THREE.BoxGeometry(rw,rt,rl),roofMat,w*.245,ry+rw*.22,0,0,0,-angle);
+ roof.visible=false;g.add(roof);
+ city.add(g);
+ return {group:g,x,z,size,variant,rotation,capacity,elapsed:0,duration:180,frame,walls,roof,stage:0}
+}
+function advanceConstruction(dt){
+ for(let i=constructionSites.length-1;i>=0;i--){
+  const site=constructionSites[i];site.elapsed+=dt;
+  const progress=Math.min(1,site.elapsed/site.duration);
+  const stage=progress<.34?0:progress<.68?1:2;
+  if(stage!==site.stage){
+   site.stage=stage;site.frame.visible=stage>=1;site.walls.visible=stage>=2;site.roof.visible=stage>=2;
+  }
+  if(progress>=1){
+   city.remove(site.group);
+   const house=makeHouse(site.x,site.z,site.size,site.variant);
+   house.rotation.y=site.rotation;house.userData.residentCapacity=site.capacity;
+   buildings.push(house);housingCapacity+=site.capacity;
+   constructionSites.splice(i,1);
+  }
+ }
+}
 function addBuilding(initial=false){
  if(!settlement||!streetSegments.length)return false;
  const candidates=streetSegments.filter(s=>s.len>.055);
@@ -370,14 +412,17 @@ function addBuilding(initial=false){
   // Reject placements whose complete house footprints would crowd another home.
   const clearance=size*.95+.018;
   if(buildings.some(b=>Math.hypot(b.position.x-x,b.position.z-z)<clearance))continue;
-  const house=makeHouse(x,z,size,buildings.length%3);
   const towardRoadX=-seg.nx*side,towardRoadZ=-seg.nz*side;
-  house.rotation.y=Math.atan2(towardRoadX,towardRoadZ);
+  const rotation=Math.atan2(towardRoadX,towardRoadZ);
   // Each dwelling has a finite household capacity of 2–6 residents.
   const capacity=initial?5:(2+Math.floor(hash(buildings.length+seed,day+attempt)*5));
-  house.userData.residentCapacity=capacity;
-  housingCapacity+=capacity;
-  buildings.push(house);
+  if(initial){
+   const house=makeHouse(x,z,size,buildings.length%3);
+   house.rotation.y=rotation;house.userData.residentCapacity=capacity;
+   housingCapacity+=capacity;buildings.push(house);
+  }else{
+   constructionSites.push(makeConstructionSite(x,z,size,buildings.length%3,rotation,capacity));
+  }
   placed=true;
  }
  // Extend the street network only after enough frontage has filled in.
@@ -416,16 +461,15 @@ function simulate(dt){
  // Start adding homes before the settlement reaches its limit; construction is faster
  // in a small village, then lengthens as the settlement becomes more established.
  const residentialCount=buildings.length-1;
- if(population>=housingCapacity*.78&&residentialCount<180){
-  if(pendingConstruction<=0)pendingConstruction=45+hash(Math.floor(day),seed)*45;
+ if(population>=housingCapacity*.78&&residentialCount+constructionSites.length<180){
+  if(pendingConstruction<=0&&constructionSites.length===0)pendingConstruction=45+hash(Math.floor(day),seed)*45;
   pendingConstruction-=dt;
   if(pendingConstruction<=0){
    if(addBuilding(false))pendingConstruction=0;
    else pendingConstruction=30; // Retry later if the terrain/road frontage is unsuitable.
   }
- }else{
-  pendingConstruction=0;
  }
+ advanceConstruction(dt);
  settlement.level=population>=1500?'City':population>=400?'Large town':population>=100?'Town':'Hamlet';
  updateHUD()
 }
