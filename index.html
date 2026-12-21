@@ -90,9 +90,9 @@ async function loadElevationGrid(){
  for(let i=0,j=0;i<values.length;i++,j+=4){
   if(pixels[j+2]===255){values[i]=-1;continue}
   const encoded=(pixels[j]<<8)|pixels[j+1];
-  const meters=encoded/100-1000;
+  const meters=encoded/100;
   values[i]=meters;
-  if(meters>0&&meters<lowestLand)lowestLand=meters;
+  if(pixels[j+2]!==255&&meters<lowestLand)lowestLand=meters;
   if(meters>highestLand)highestLand=meters;
  }
  if(!Number.isFinite(lowestLand))throw new Error("Heightmap contains no valid land elevations.");
