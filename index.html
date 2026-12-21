@@ -99,39 +99,45 @@ async function loadHydrography(){
  }catch(err){hydroMask=null;console.error("USGS filled hydrography load failed",err);toast("USGS water data unavailable: "+(err.message||"network error"))}
 }
 function makeVegetation(){
- // Individual trees are distributed across the whole map; low canopy patches are
- // a distant-view layer only and disappear as the camera approaches the ground.
- const trunkGeo=new THREE.CylinderGeometry(.00055,.0008,1,5),pineGeo=new THREE.ConeGeometry(1,1,7),canopyGeo=new THREE.IcosahedronGeometry(1,1),shrubGeo=new THREE.IcosahedronGeometry(1,0),massGeo=new THREE.CircleGeometry(1,12);
- const trunkMat=new THREE.MeshStandardMaterial({color:0x594532,roughness:1}),pineMat=new THREE.MeshStandardMaterial({color:0x365b3d,roughness:1}),leafMat=new THREE.MeshStandardMaterial({color:0x4c7547,roughness:1}),shrubMat=new THREE.MeshStandardMaterial({color:0x587b48,roughness:1}),massMats=[0x355d3c,0x416b43,0x4b7548].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1,transparent:true,opacity:.9,depthWrite:false}));
- const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,18000),pines=new THREE.InstancedMesh(pineGeo,pineMat,9000),canopies=new THREE.InstancedMesh(canopyGeo,leafMat,18000),shrubs=new THREE.InstancedMesh(shrubGeo,shrubMat,24000),masses=massMats.map(m=>new THREE.InstancedMesh(massGeo,m,2200));
- const dummy=new THREE.Object3D();let nt=0,np=0,nc=0,ns=0,nm=[0,0,0];
- const forest=(x,z)=>{const broad=fbm(x*.105+13,z*.105-7),patch=noise(x*.31+41,z*.31+19),detail=noise(x*1.15-8,z*1.15+27);return smooth(.43,.64,broad*.68+patch*.32)*smooth(.35,.55,detail*.25+moistureAt(x,z)*.75)};
- // Distant canopy texture follows broad forest footprints and is hidden at close range.
- for(let gx=-44.8;gx<44.8;gx+=.22)for(let gz=-44.8;gz<44.8;gz+=.22){
-  const x=gx,z=gz,h=terrainAt(x,z),moisture=moistureAt(x,z);if(h<.0015||h>.028||moisture<.35)continue;const f=forest(x,z);
-  if(f<.43||hash(gx*3.7,gz*8.1)>.72)continue;const radius=.075+f*.15+hash(gx*9.1,gz*4.3)*.07,idx=hash(gx*13.1,gz*17.3)>.68?2:hash(gx*5.7,gz*11.9)>.48?1:0;
-  const mesh=masses[idx];if(nm[idx]>=2200)continue;dummy.position.set(x,h+.0015+idx*.00015,z);dummy.rotation.set(-Math.PI/2,0,hash(gx*19,gz*23)*Math.PI*2);dummy.scale.set(radius*(.7+hash(gx*2,gz*7)*.6),radius*(.65+hash(gx*8,gz*3)*.55),1);dummy.updateMatrix();mesh.setMatrixAt(nm[idx]++,dummy.matrix);
- }
- // Stratified sampling prevents the instance limit from filling one corner of the map.
- const cells=210,cell=WORLD/cells;
- for(let ix=0;ix<cells;ix++)for(let iz=0;iz<cells;iz++){
-  const gx=-HALF+(ix+.5)*cell,gz=-HALF+(iz+.5)*cell,x=gx+(hash(ix*7.1,iz*3.7)-.5)*cell*.8,z=gz+(hash(ix*2.9,iz*8.3)-.5)*cell*.8,f=forest(x,z);
-  if(f<.34||hash(ix*11.3,iz*13.7)>smooth(.34,.72,f)*.62)continue;
-  const moisture=moistureAt(x,z),clearing=noise(x*1.8+91,z*1.8-37);if(clearing<.13)continue;
-  const h=terrainAt(x,z);if(h<.0015||h>.028)continue;
-  const treeCount=1+(hash(ix*31,iz*47)>.38?1:0)+(f>.72&&hash(ix*53,iz*17)>.5?1:0);
-  for(let k=0;k<treeCount&&nt<18000;k++){
-   const tx=x+(hash(ix*17+k*3.1,iz*29+k*7.7)-.5)*cell*.8,tz=z+(hash(ix*23+k*5.3,iz*41+k*2.9)-.5)*cell*.8,th=terrainAt(tx,tz);if(th<.0015||th>.028)continue;
-   const pine=moisture<.62||hash(ix*19+k,iz*23)>.58,treeH=(pine?.010:.009)+hash(ix*5.3+k,iz*9.1)*.012,rad=treeH*(pine?.27:.34),rot=hash(ix*17+k,iz*29)*Math.PI*2;
-   dummy.position.set(tx,th+treeH*.38,tz);dummy.rotation.set(0,rot,0);dummy.scale.set(treeH*.075,treeH*.76,treeH*.075);dummy.updateMatrix();trunks.setMatrixAt(nt++,dummy.matrix);
-   if(pine&&np<9000){dummy.position.set(tx,th+treeH*.72,tz);dummy.scale.set(rad,treeH*.7,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();pines.setMatrixAt(np++,dummy.matrix)}
-   else if(nc<18000){dummy.position.set(tx,th+treeH*.72,tz);dummy.scale.set(rad,treeH*.43,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();canopies.setMatrixAt(nc++,dummy.matrix)}
-   if(ns<24000&&hash(ix*31.7+k,iz*41.9)<.12){const sh=treeH*(.18+hash(ix*2+k,iz*3)*.12);dummy.position.set(tx+.035,th+sh*.45,tz-.025);dummy.scale.set(sh,sh*.7,sh);dummy.rotation.set(0,rot,0);dummy.updateMatrix();shrubs.setMatrixAt(ns++,dummy.matrix)}
+ // Real tree geometry only: no flat canopy circles or distant green discs.
+ const trunkGeo=new THREE.CylinderGeometry(.00055,.00085,1,5),pineGeo=new THREE.ConeGeometry(1,1,7),canopyGeo=new THREE.IcosahedronGeometry(1,1),shrubGeo=new THREE.IcosahedronGeometry(1,0);
+ const trunkMat=new THREE.MeshStandardMaterial({color:0x594532,roughness:1}),pineMat=new THREE.MeshStandardMaterial({color:0x365b3d,roughness:1}),leafMat=new THREE.MeshStandardMaterial({color:0x4c7547,roughness:1}),shrubMat=new THREE.MeshStandardMaterial({color:0x587b48,roughness:1});
+ const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,45000),pines=new THREE.InstancedMesh(pineGeo,pineMat,45000),canopies=new THREE.InstancedMesh(canopyGeo,leafMat,45000),shrubs=new THREE.InstancedMesh(shrubGeo,shrubMat,12000);
+ const dummy=new THREE.Object3D();let nt=0,np=0,nc=0,ns=0;
+ const forest=(x,z)=>{
+  const broad=fbm(x*.075+13,z*.075-7),patch=noise(x*.22+41,z*.22+19),detail=noise(x*.72-8,z*.72+27);
+  const westBias=x>0?smooth(-8,12,x)*.32:0;
+  return clamp(broad*.34+patch*.27+detail*.12+moistureAt(x,z)*.27+westBias,0,1);
+ };
+ // Sample the full inland region. Low, exposed coastal/barrier-island ground is
+ // intentionally excluded; the western half receives a much denser forest.
+ const cells=220,cell=WORLD/cells;
+ for(let ix=0;ix<cells&&nt<45000;ix++)for(let iz=0;iz<cells&&nt<45000;iz++){
+  const gx=-HALF+(ix+.5)*cell,gz=-HALF+(iz+.5)*cell;
+  const x=gx+(hash(ix*7.1,iz*3.7)-.5)*cell*.8,z=gz+(hash(ix*2.9,iz*8.3)-.5)*cell*.8;
+  const f=forest(x,z),west=x>0.5;
+  const threshold=west?.36:.52;
+  if(f<threshold||hash(ix*11.3,iz*13.7)>(west?.92:.7))continue;
+  const clearing=noise(x*1.35+91,z*1.35-37);
+  if(clearing<(west?.12:.24))continue;
+  const h=terrainAt(x,z);
+  // Keep trees off beaches, tidal flats, and the narrow barrier islands.
+  if(h<.0035||h>.032)continue;
+  const count=(west?2:1)+(f>(west?.57:.68)?1:0)+(west&&f>.76&&hash(ix*53,iz*17)>.45?1:0);
+  for(let k=0;k<count&&nt<45000;k++){
+   const tx=x+(hash(ix*17+k*3.1,iz*29+k*7.7)-.5)*cell*.82,tz=z+(hash(ix*23+k*5.3,iz*41+k*2.9)-.5)*cell*.82;
+   const th=terrainAt(tx,tz);if(th<.0035||th>.032)continue;
+   const pine=moistureAt(tx,tz)<.48||hash(ix*19+k,iz*23)>.62;
+   const treeH=(pine?.010:.009)+hash(ix*5.3+k,iz*9.1)*.013,rad=treeH*(pine?.29:.36),rot=hash(ix*17+k,iz*29)*Math.PI*2;
+   dummy.position.set(tx,th+treeH*.38,tz);dummy.rotation.set(0,rot,0);dummy.scale.set(treeH*.075,treeH*.76,treeH*.075);dummy.updateMatrix();trunks.setMatrixAt(nt,dummy.matrix);
+   if(pine){dummy.position.set(tx,th+treeH*.76,tz);dummy.scale.set(rad,treeH*.72,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();pines.setMatrixAt(np++,dummy.matrix)}
+   else{dummy.position.set(tx,th+treeH*.72,tz);dummy.scale.set(rad,treeH*.46,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();canopies.setMatrixAt(nc++,dummy.matrix)}
+   nt++;
+   if(ns<12000&&hash(ix*31.7+k,iz*41.9)<.09){const sh=treeH*(.2+hash(ix*2+k,iz*3)*.12);dummy.position.set(tx+.025,th+sh*.45,tz-.02);dummy.scale.set(sh,sh*.7,sh);dummy.rotation.set(0,rot,0);dummy.updateMatrix();shrubs.setMatrixAt(ns++,dummy.matrix)}
   }
  }
  for(const [mesh,count] of [[trunks,nt],[pines,np],[canopies,nc],[shrubs,ns]]){mesh.count=count;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();ground.add(mesh)}
- for(let i=0;i<masses.length;i++){masses[i].count=nm[i];masses[i].instanceMatrix.needsUpdate=true;masses[i].computeBoundingSphere();masses[i].userData.forestCanopyLOD=true;ground.add(masses[i])}
- console.info("Cape Fear vegetation placed",{trees:nt,pines:np,broadleafCanopies:nc,shrubs:ns,distantForestPatches:nm.reduce((a,b)=>a+b,0)});
+ console.info("Cape Fear dense inland forests",{trees:nt,pines:np,broadleafCanopies:nc,shrubs:ns});
 }
 function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();ground.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})));makeVegetation();makeWater();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated')}
 function makeInlandWater(){if(!hydroMask)return;const water=[],cell=.18,w=4096,h=4096;for(let x=-HALF;x<HALF;x+=cell)for(let z=-HALF;z<HALF;z+=cell){const wx=x+cell/2,wz=z+cell/2,px=Math.round((1-(wx+HALF)/WORLD)*(w-1)),pz=Math.round((1-(wz+HALF)/WORLD)*(h-1));if(hydroMask[pz*w+px]){const y=.001;water.push(x,y,z,x+cell,y,z,x+cell,y,z+cell,x,y,z,x+cell,y,z+cell,x,y,z+cell)}}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(water,3));wg.computeVertexNormals();const inland=new THREE.Mesh(wg,new THREE.MeshStandardMaterial({color:0x287f9d,roughness:.22,metalness:0,side:THREE.DoubleSide}));inland.userData.isWater=true;ground.add(inland)}
@@ -202,6 +208,6 @@ renderer.domElement.addEventListener('pointerdown',e=>{renderer.domElement.focus
 const mobilePanelsButton=document.getElementById('mobilePanels');mobilePanelsButton?.addEventListener('click',()=>{const open=document.body.classList.toggle('mobile-panels');mobilePanelsButton.textContent=open?'Hide panels':'Show panels';mobilePanelsButton.setAttribute('aria-expanded',String(open))});
 document.getElementById('loadHome').onclick=async()=>{const button=document.getElementById('loadHome'),status=document.getElementById('loadStatus'),loading=document.getElementById('regionLoading');button.disabled=true;button.textContent='Loading…';if(status)status.textContent='';document.getElementById('locationScreen').style.display='none';loading.style.display='flex';try{await loadElevationGrid();makeWorld();renderer.domElement.style.visibility='visible';document.getElementById('worldinfo').textContent='Age of Exploration · Cape Fear terrain loaded from the original USGS 3DEP elevation tiles.';await loadHydrography();makeInlandWater();await makeRivers();loading.style.display='none';}catch(error){console.error('Cape Fear terrain load failed:',error);const message=error?.message||String(error);loading.style.display='none';document.getElementById('locationScreen').style.display='flex';if(status)status.textContent='Could not load terrain: '+message;toast('Terrain load failed: '+message);button.disabled=false;button.textContent='Try Loading Again'}};
 renderer.domElement.style.visibility='hidden';
-function animate(t){requestAnimationFrame(animate);const dt=Math.min((t-lastTick)/1000,.1);lastTick=t;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();const viewDistance=camera.position.distanceTo(controls.target);for(const obj of ground.children)if(obj.userData.forestCanopyLOD)obj.visible=viewDistance>13;renderer.render(scene,camera)}
+function animate(t){requestAnimationFrame(animate);const dt=Math.min((t-lastTick)/1000,.1);lastTick=t;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();renderer.render(scene,camera)}
 requestAnimationFrame(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
