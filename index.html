@@ -111,11 +111,11 @@ function makeVegetation(){
   if(h<.0015||h>0.028)continue;
   const moisture=moistureAt(x,z),cluster=noise(x*2.7+31,z*2.7-17),woodland=smooth(.43,.72,moisture)*smooth(.32,.68,cluster);
   const chance=woodland*.24+(moisture>.55?.025:0);
-  if(hash(gx*11.3,gz*13.7)>chance)continue;
+  if(hash(gx*11.3,gz*13.7)>chance||nt>=18000)continue;
   const pine=moisture<.62||hash(gx*19,gz*23)>.58,treeH=(pine?.010:.009)+hash(gx*5.3,gz*9.1)*.012,rad=treeH*(pine?.27:.34),rot=hash(gx*17,gz*29)*Math.PI*2;
   dummy.position.set(x,h+treeH*.38,z);dummy.rotation.set(0,rot,0);dummy.scale.set(treeH*.075,treeH*.76,treeH*.075);dummy.updateMatrix();trunks.setMatrixAt(nt++,dummy.matrix);
-  if(pine){dummy.position.set(x,h+treeH*.72,z);dummy.scale.set(rad,treeH*.7,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();pines.setMatrixAt(np++,dummy.matrix)}
-  else{dummy.position.set(x,h+treeH*.72,z);dummy.scale.set(rad,treeH*.43,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();canopies.setMatrixAt(nc++,dummy.matrix)}
+  if(pine&&np<9000){dummy.position.set(x,h+treeH*.72,z);dummy.scale.set(rad,treeH*.7,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();pines.setMatrixAt(np++,dummy.matrix)}
+  else if(nc<18000){dummy.position.set(x,h+treeH*.72,z);dummy.scale.set(rad,treeH*.43,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();canopies.setMatrixAt(nc++,dummy.matrix)}
   if(ns<24000&&hash(gx*31.7,gz*41.9)<.18){const sh=treeH*(.18+hash(gx*2,gz*3)*.12);dummy.position.set(x+.035,h+sh*.45,z-.025);dummy.scale.set(sh,sh*.7,sh);dummy.rotation.set(0,rot,0);dummy.updateMatrix();shrubs.setMatrixAt(ns++,dummy.matrix)}
  }
  for(const [mesh,count] of [[trunks,nt],[pines,np],[canopies,nc],[shrubs,ns]]){mesh.count=count;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();ground.add(mesh)}
