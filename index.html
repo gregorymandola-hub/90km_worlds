@@ -328,12 +328,14 @@ function addBuilding(initial=false){
 function simulate(dt){
  if(!settlement||dt<=0)return;
  day+=dt;
- // Slow, continuous annual population growth (about 1.8% per year).
- population+=population*(.018/365)*dt;
- // Build only when occupied housing is nearly full. Construction takes 90–180 days.
+ // A young settlement grows through births and a modest stream of newcomers.
+ // Net annual growth is about 3.2%, allowing a village to become a real town over decades.
+ population+=population*(.032/365)*dt;
+ // Start adding homes before the settlement reaches its limit; construction is faster
+ // in a small village, then lengthens as the settlement becomes more established.
  const residentialCount=buildings.length-1;
- if(population>=housingCapacity*.88&&residentialCount<180){
-  if(pendingConstruction<=0)pendingConstruction=90+hash(Math.floor(day),seed)*90;
+ if(population>=housingCapacity*.78&&residentialCount<180){
+  if(pendingConstruction<=0)pendingConstruction=45+hash(Math.floor(day),seed)*45;
   pendingConstruction-=dt;
   if(pendingConstruction<=0){
    if(addBuilding(false))pendingConstruction=0;
@@ -342,7 +344,7 @@ function simulate(dt){
  }else{
   pendingConstruction=0;
  }
- settlement.level=population>=1000?'City':population>=250?'Large town':population>=80?'Town':'Hamlet';
+ settlement.level=population>=1500?'City':population>=400?'Large town':population>=100?'Town':'Hamlet';
  updateHUD()
 }
 function updateHUD(){document.getElementById('date').textContent='DAY '+String(Math.floor(day)).padStart(3,'0')+' · YEAR '+String(Math.floor((day-1)/365)+1).padStart(2,'0');document.getElementById('population').textContent='POPULATION '+Math.floor(population).toLocaleString();document.getElementById('area').textContent='LAND 8,100 KM²';if(settlement){document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;document.getElementById('settlementinfo').textContent=Math.floor(population).toLocaleString()+' residents · '+(buildings.length-1)+' homes · '+roads.length+' road segments · '+housingCapacity+' housing capacity.'}}
