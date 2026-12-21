@@ -195,10 +195,76 @@ async function makeRivers(){
 }
 function pickGround(ev){const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(ground.children,true);if(!hits.length)return;if(hits[0].object.userData.isWater){toast('Choose land rather than open water');return}const p=hits[0].point;if(terrainAt(p.x,p.z)<=0){toast('Choose land rather than open water');return}selected={x:clamp(p.x,-44,44),z:clamp(p.z,-44,44),y:terrainAt(p.x,p.z)};showMarker();document.getElementById('hint').style.display='none';document.getElementById('found').disabled=!!settlement;let nearbyWater=0;for(let a=-3;a<=3;a+=1)for(let b=-3;b<=3;b+=1)if(terrainAt(p.x+a,p.z+b)<.2)nearbyWater++;const grade=selected.y>12?'Steep mountain terrain':selected.y>7?'Highland terrain':selected.y<.8?'Coastal or river lowland':'Open inland terrain';document.getElementById('selection').textContent=grade+' · '+selected.x.toFixed(1)+' km, '+selected.z.toFixed(1)+' km';document.getElementById('settlementinfo').textContent=(nearbyWater>7?'Good water access. ':'')+(selected.y>9?'Building here will be difficult. ':'')+'Found your first settlement at this location.'}
 function showMarker(){clearGroup(overlay);if(!selected)return;const g=new THREE.RingGeometry(.025,.04,32),m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffe4a1,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(selected.x,selected.y+.002,selected.z);overlay.add(m);const stem=new THREE.Mesh(new THREE.CylinderGeometry(.002,.002,.06,8),new THREE.MeshBasicMaterial({color:0xffe4a1}));stem.position.set(selected.x,selected.y+.035,selected.z);overlay.add(stem)}
-function foundSettlement(){if(!selected||settlement)return;settlement={x:selected.x,z:selected.z,name:'New Hope',level:'Hamlet',founded:day};population=24;const hub=building(selected.x,selected.z,.045,0xc7b68d);hub.scale.set(1.6,1,1.6);buildings.push(hub);makeRoad(selected.x,selected.z,selected.x+.15,selected.z);for(let i=0;i<5;i++)addBuilding();document.getElementById('found').disabled=true;document.getElementById('hint').style.display='none';document.getElementById('selection').textContent='New Hope · Hamlet';document.getElementById('settlementinfo').textContent='Your settlement is founded. Unpause time to let the town develop.';toast('New Hope founded. The town is yours to grow.');updateHUD()}
-function building(x,z,s,color){const h=.006+hash(Math.round(x*100),Math.round(z*100))*.012,geo=new THREE.BoxGeometry(s,h,s),mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:.9}));mesh.position.set(x,terrainAt(x,z)+h/2,z);city.add(mesh);return mesh}
+function foundSettlement(){
+ if(!selected||settlement)return;
+ settlement={x:selected.x,z:selected.z,name:'New Hope',level:'Hamlet',founded:day};population=24;
+ const hub=makeTownHall(selected.x,selected.z);buildings.push(hub);
+ makeRoad(selected.x,selected.z,selected.x+.15,selected.z);
+ for(let i=0;i<5;i++)addBuilding();
+ document.getElementById('found').disabled=true;document.getElementById('hint').style.display='none';
+ document.getElementById('selection').textContent='New Hope · Hamlet';
+ document.getElementById('settlementinfo').textContent='Your settlement is founded. Unpause time to let the town develop.';
+ toast('New Hope founded. The town is yours to grow.');updateHUD()
+}
+function addPart(group,geometry,material,x,y,z,rx=0,ry=0,rz=0){
+ const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,rz);group.add(mesh);return mesh
+}
+function makeHouse(x,z,s,variant=0){
+ const g=new THREE.Group(),groundY=terrainAt(x,z),w=s*(variant===1?1.12:1),d=s*(variant===2?.78:1),wallH=s*.53;
+ const timber=new THREE.MeshStandardMaterial({color:[0x806044,0x92704e,0x74543b][variant%3],roughness:1});
+ const roof=new THREE.MeshStandardMaterial({color:[0x40352d,0x514137,0x39332d][variant%3],roughness:1});
+ const trim=new THREE.MeshStandardMaterial({color:0x4d3929,roughness:1}),glass=new THREE.MeshStandardMaterial({color:0x78939a,roughness:.65});
+ const foundation=new THREE.MeshStandardMaterial({color:0x6d6659,roughness:1});
+ g.position.set(x,groundY,z);
+ addPart(g,new THREE.BoxGeometry(w*1.04,.0015,d*1.04),foundation,0,.0008,0);
+ addPart(g,new THREE.BoxGeometry(w,wallH,d),timber,0,wallH/2+.0015,0);
+ // Two sloping roof planes make a readable pitched timber roof.
+ const roofLen=d*1.16,roofW=w*.59,roofT=s*.045,angle=.62,roofY=wallH+.0015;
+ addPart(g,new THREE.BoxGeometry(roofW,roofT,roofLen),roof, -w*.245,roofY+roofW*.22,0,0,0,-angle);
+ addPart(g,new THREE.BoxGeometry(roofW,roofT,roofLen),roof, w*.245,roofY+roofW*.22,0,0,0,angle);
+ // Front door and small glazed windows.
+ addPart(g,new THREE.BoxGeometry(w*.19,wallH*.57,.0008),trim,0,wallH*.29,d/2+.0007);
+ addPart(g,new THREE.BoxGeometry(w*.145,wallH*.42,.0009),new THREE.MeshStandardMaterial({color:0x9a7955}),0,wallH*.23,d/2+.0012);
+ for(const side of [-1,1]){
+  addPart(g,new THREE.BoxGeometry(w*.2,wallH*.25,.001),glass,side*w*.31,wallH*.61,d/2+.0008);
+  addPart(g,new THREE.BoxGeometry(w*.2,.0009,.0015),trim,side*w*.31,wallH*.47,d/2+.0013);
+ }
+ // A small stoop and porch roof on some houses.
+ if(variant!==0){
+  addPart(g,new THREE.BoxGeometry(w*.48,.0012,d*.23),foundation,0,.001,d*.64);
+  for(const px of [-w*.2,w*.2])addPart(g,new THREE.BoxGeometry(.0008,wallH*.58,.0008),trim,px,wallH*.29,d*.72);
+  addPart(g,new THREE.BoxGeometry(w*.56,.0018,d*.27),roof,0,wallH*.69,d*.68);
+ }
+ city.add(g);return g
+}
+function makeTownHall(x,z){
+ const g=new THREE.Group(),groundY=terrainAt(x,z),w=.074,d=.052,wallH=.022;
+ const timber=new THREE.MeshStandardMaterial({color:0x79563b,roughness:1}),trim=new THREE.MeshStandardMaterial({color:0x3e3026,roughness:1}),roof=new THREE.MeshStandardMaterial({color:0x39332e,roughness:1}),glass=new THREE.MeshStandardMaterial({color:0x78939a,roughness:.6}),stone=new THREE.MeshStandardMaterial({color:0x6f685a,roughness:1});
+ g.position.set(x,groundY,z);
+ addPart(g,new THREE.BoxGeometry(w*1.08,.002,d*1.08),stone,0,.001,0);
+ addPart(g,new THREE.BoxGeometry(w,wallH,d),timber,0,wallH/2+.002,0);
+ // Main gabled roof and a slightly taller central front section.
+ const rw=w*.59,rd=d*1.16,rt=.002,ry=wallH+.002;
+ addPart(g,new THREE.BoxGeometry(rw,rt,rd),roof,-w*.245,ry+rw*.22,0,0,0,-.62);
+ addPart(g,new THREE.BoxGeometry(rw,rt,rd),roof,w*.245,ry+rw*.22,0,0,0,.62);
+ const towerW=w*.24,towerD=d*.27,towerH=.014;
+ addPart(g,new THREE.BoxGeometry(towerW,towerH,towerD),timber,0,wallH+towerH/2+.002,-d*.34);
+ addPart(g,new THREE.ConeGeometry(towerW*.82,.012,4),roof,0,wallH+towerH+.008,-d*.34,0,Math.PI/4);
+ // Tall front entrance, symmetrical windows and a covered public porch.
+ addPart(g,new THREE.BoxGeometry(w*.17,wallH*.72,.001),trim,0,wallH*.36,d/2+.001);
+ addPart(g,new THREE.BoxGeometry(w*.13,wallH*.62,.0012),new THREE.MeshStandardMaterial({color:0x8b6847}),0,wallH*.31,d/2+.0018);
+ for(const px of [-w*.34,-w*.17,w*.17,w*.34]){
+  addPart(g,new THREE.BoxGeometry(w*.105,wallH*.29,.001),glass,px,wallH*.64,d/2+.001);
+  addPart(g,new THREE.BoxGeometry(w*.115,.001,.0015),trim,px,wallH*.48,d/2+.0016);
+ }
+ addPart(g,new THREE.BoxGeometry(w*.5,.0015,d*.27),stone,0,.003,d*.66);
+ for(const px of [-w*.22,w*.22])addPart(g,new THREE.BoxGeometry(.0015,wallH*.7,.0015),trim,px,wallH*.35,d*.75);
+ addPart(g,new THREE.BoxGeometry(w*.58,.002,d*.3),roof,0,wallH*.82,d*.68);
+ city.add(g);return g
+}
+function building(x,z,s,color){return makeHouse(x,z,s,Math.floor(hash(x*100,z*100)*3))}
 function makeRoad(x1,z1,x2,z2){const pts=[new THREE.Vector3(x1,terrainAt(x1,z1)+.008,z1),new THREE.Vector3(x2,terrainAt(x2,z2)+.008,z2)],mesh=new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(...pts),2,.006,5,false),new THREE.MeshStandardMaterial({color:0x756e60,roughness:1}));city.add(mesh);roads.push(mesh)}
-function addBuilding(){if(!settlement)return;const angle=hash(day+buildings.length,seed)*Math.PI*2,dist=.08+Math.sqrt(buildings.length)*.055,x=settlement.x+Math.cos(angle)*dist,z=settlement.z+Math.sin(angle)*dist,h=terrainAt(x,z);if(h<.5||h>9)return;const s=.012+hash(buildings.length,day)*.018,col=buildings.length%7===0?0x9b775b:buildings.length%4===0?0xb9aa8e:0xc8c2ad,b=building(x,z,s,col);buildings.push(b);if(buildings.length%3===0)makeRoad(settlement.x,settlement.z,x,z)}
+function addBuilding(){if(!settlement)return;const angle=hash(day+buildings.length,seed)*Math.PI*2,dist=.08+Math.sqrt(buildings.length)*.055,x=settlement.x+Math.cos(angle)*dist,z=settlement.z+Math.sin(angle)*dist,h=terrainAt(x,z);if(h<.5||h>9)return;const s=.012+hash(buildings.length,day)*.018,b=makeHouse(x,z,s,buildings.length%3);buildings.push(b);if(buildings.length%3===0)makeRoad(settlement.x,settlement.z,x,z)}
 function simulate(dt){if(!settlement)return;day+=dt;const growth=Math.max(0,Math.floor(day/12)-Math.floor((day-dt)/12));for(let i=0;i<growth;i++){population+=Math.max(2,Math.floor(population*.025));if(buildings.length<180)addBuilding()}settlement.level=population>5000?'City':population>1200?'Large town':population>250?'Town':'Hamlet';updateHUD()}
 function updateHUD(){document.getElementById('date').textContent='DAY '+String(Math.floor(day)).padStart(3,'0')+' · YEAR '+String(Math.floor((day-1)/365)+1).padStart(2,'0');document.getElementById('population').textContent='POPULATION '+population.toLocaleString();document.getElementById('area').textContent='LAND 8,100 KM²';if(settlement){document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;document.getElementById('settlementinfo').textContent=population.toLocaleString()+' residents · '+buildings.length+' structures · '+roads.length+' roads.'}}
 function toast(s){const el=document.getElementById('toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
