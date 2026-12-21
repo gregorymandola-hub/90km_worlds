@@ -69,7 +69,7 @@ function terrainAt(x,z){
  // Lightly blend the median with the interpolated source surface, then use a
  // much gentler vertical exaggeration for the very flat Cape Fear coastal plain.
  const softened=median*.7+Math.min(raw,median*1.8)*.3;
- return Math.max(0,(softened-elevationBaselineMeters)*.0012);
+ return Math.max(0,(softened-elevationBaselineMeters)*.00135);
 }
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
 function biomeColor(x,z,h){if(h<=.001)return new THREE.Color(0x477f91);const meters=h/.045;if(meters<1.2)return new THREE.Color(0xc7b98f).lerp(new THREE.Color(0x9aab83),smooth(0,1.2,meters));const m=moistureAt(x,z),low=new THREE.Color(0x8da77a),wet=new THREE.Color(0x718d68),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x9aaa72);let color=low.clone();color.lerp(wet,smooth(1.2,4.5,m)*.55);color.lerp(pine,smooth(.48,.72,m)*.62);color.lerp(upland,smooth(8,18,meters)*.38);return color}
