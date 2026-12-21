@@ -96,7 +96,7 @@ async function loadElevationGrid(){
   if(meters>highestLand)highestLand=meters;
  }
  if(!Number.isFinite(lowestLand))throw new Error("Heightmap contains no valid land elevations.");
- elevationBaselineMeters=lowestLand;
+ elevationBaselineMeters=-0.01; // Land at the exact shoreline datum remains land; masked water is -1m.
  values.width=canvas.width;values.height=canvas.height;elevationPixels=values;
  console.info("Cape Fear 3DEP heightmap loaded",{width:values.width,height:values.height,baselineMeters:lowestLand,highestMeters:highestLand});
 }
