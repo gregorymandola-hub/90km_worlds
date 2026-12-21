@@ -220,8 +220,8 @@ function makeHouse(x,z,s,variant=0){
  addPart(g,new THREE.BoxGeometry(w,wallH,d),timber,0,wallH/2+.0015,0);
  // Two sloping roof planes make a readable pitched timber roof.
  const roofLen=d*1.16,roofW=w*.59,roofT=s*.045,angle=.62,roofY=wallH+.0015;
- addPart(g,new THREE.BoxGeometry(roofW,roofT,roofLen),roof, -w*.245,roofY+roofW*.22,0,0,0,-angle);
- addPart(g,new THREE.BoxGeometry(roofW,roofT,roofLen),roof, w*.245,roofY+roofW*.22,0,0,0,angle);
+ addPart(g,new THREE.BoxGeometry(roofW,roofT,roofLen),roof, -w*.245,roofY+roofW*.22,0,0,0,angle);
+ addPart(g,new THREE.BoxGeometry(roofW,roofT,roofLen),roof, w*.245,roofY+roofW*.22,0,0,0,-angle);
  // Front door and small glazed windows.
  addPart(g,new THREE.BoxGeometry(w*.19,wallH*.57,.0008),trim,0,wallH*.29,d/2+.0007);
  addPart(g,new THREE.BoxGeometry(w*.145,wallH*.42,.0009),new THREE.MeshStandardMaterial({color:0x9a7955}),0,wallH*.23,d/2+.0012);
@@ -245,8 +245,8 @@ function makeTownHall(x,z){
  addPart(g,new THREE.BoxGeometry(w,wallH,d),timber,0,wallH/2+.002,0);
  // Main gabled roof and a slightly taller central front section.
  const rw=w*.59,rd=d*1.16,rt=.002,ry=wallH+.002;
- addPart(g,new THREE.BoxGeometry(rw,rt,rd),roof,-w*.245,ry+rw*.22,0,0,0,-.62);
- addPart(g,new THREE.BoxGeometry(rw,rt,rd),roof,w*.245,ry+rw*.22,0,0,0,.62);
+ addPart(g,new THREE.BoxGeometry(rw,rt,rd),roof,-w*.245,ry+rw*.22,0,0,0,.62);
+ addPart(g,new THREE.BoxGeometry(rw,rt,rd),roof,w*.245,ry+rw*.22,0,0,0,-.62);
  const towerW=w*.24,towerD=d*.27,towerH=.014;
  addPart(g,new THREE.BoxGeometry(towerW,towerH,towerD),timber,0,wallH+towerH/2+.002,-d*.34);
  addPart(g,new THREE.ConeGeometry(towerW*.82,.012,4),roof,0,wallH+towerH+.008,-d*.34,0,Math.PI/4);
