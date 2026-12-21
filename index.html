@@ -92,9 +92,10 @@ async function makeRivers(){
   const paths=geom.type==="MultiLineString"?geom.coordinates:[geom.coordinates];
   const name=props.gnisidlabel||props.GNISIDLABEL||props.featuretypelabel||"USGS flowline";
   const length=Number(props.lengthkm??props.LENGTHKM??0),order=Number(props.streamorder??props.STREAMORDER??1);
-  // Ignore tiny drainage traces; retain mapped named rivers and larger streams.
-  if(length<1.0&&order<2&&!props.gnisidlabel&&!props.GNISIDLABEL)continue;
-  const width=clamp(.035+Math.sqrt(Math.max(length,.02))*.012+Math.max(0,order-1)*.018,.045,.24);
+  // Keep meaningful rivers and established streams; discard short isolated headwater fragments.
+  const named=!!(props.gnisidlabel||props.GNISIDLABEL);
+  if(length<(named?1.5:2.5)||(!named&&order<2))continue;
+  const width=clamp(.055+Math.sqrt(Math.max(length,.02))*.018+Math.max(0,order-1)*.026,.065,.34);
   for(const path of paths){
    if(!path||path.length<2)continue;
    const pts=path.map(toWorld).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));
