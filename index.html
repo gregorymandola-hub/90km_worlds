@@ -263,7 +263,22 @@ function makeTownHall(x,z){
  city.add(g);return g
 }
 function building(x,z,s,color){return makeHouse(x,z,s,Math.floor(hash(x*100,z*100)*3))}
-function makeRoad(x1,z1,x2,z2){const pts=[new THREE.Vector3(x1,terrainAt(x1,z1)+.008,z1),new THREE.Vector3(x2,terrainAt(x2,z2)+.008,z2)],mesh=new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(...pts),2,.006,5,false),new THREE.MeshStandardMaterial({color:0x756e60,roughness:1}));city.add(mesh);roads.push(mesh)}
+function makeRoad(x1,z1,x2,z2){
+ // A low, terrain-following dirt/gravel surface instead of a raised tube.
+ const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);if(len<.001)return;
+ const nx=-dz/len,nz=dx/len,width=.008,steps=Math.max(8,Math.ceil(len/.012)),vertices=[],indices=[];
+ for(let i=0;i<=steps;i++){
+  const t=i/steps,x=x1+dx*t,z=z1+dz*t,y=terrainAt(x,z)+.003;
+  for(const side of [-1,1]){
+   const px=x+nx*width*.5*side,pz=z+nz*width*.5*side;
+   vertices.push(px,terrainAt(px,pz)+.003,pz);
+  }
+  if(i<steps){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();
+ const material=new THREE.MeshStandardMaterial({color:0x8b806d,roughness:1,side:THREE.DoubleSide});
+ const mesh=new THREE.Mesh(geo,material);city.add(mesh);roads.push(mesh)
+}
 function addBuilding(){if(!settlement)return;const angle=hash(day+buildings.length,seed)*Math.PI*2,dist=.08+Math.sqrt(buildings.length)*.055,x=settlement.x+Math.cos(angle)*dist,z=settlement.z+Math.sin(angle)*dist,h=terrainAt(x,z);if(h<.5||h>9)return;const s=.012+hash(buildings.length,day)*.018,b=makeHouse(x,z,s,buildings.length%3);buildings.push(b);if(buildings.length%3===0)makeRoad(settlement.x,settlement.z,x,z)}
 function simulate(dt){if(!settlement)return;day+=dt;const growth=Math.max(0,Math.floor(day/12)-Math.floor((day-dt)/12));for(let i=0;i<growth;i++){population+=Math.max(2,Math.floor(population*.025));if(buildings.length<180)addBuilding()}settlement.level=population>5000?'City':population>1200?'Large town':population>250?'Town':'Hamlet';updateHUD()}
 function updateHUD(){document.getElementById('date').textContent='DAY '+String(Math.floor(day)).padStart(3,'0')+' · YEAR '+String(Math.floor((day-1)/365)+1).padStart(2,'0');document.getElementById('population').textContent='POPULATION '+population.toLocaleString();document.getElementById('area').textContent='LAND 8,100 KM²';if(settlement){document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;document.getElementById('settlementinfo').textContent=population.toLocaleString()+' residents · '+buildings.length+' structures · '+roads.length+' roads.'}}
