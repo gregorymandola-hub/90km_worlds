@@ -56,11 +56,20 @@ function terrainAt(x,z){
  // Gaussian neighborhood. This removes sharp DEM pixel spikes without
  // inventing terrain or changing the source elevation file.
  if(!Number.isFinite(raw)||raw<=elevationBaselineMeters)return 0;
- const weights=[1,4,6,4,1],cx=Math.round(u),cz=Math.round(v);let total=0,weightTotal=0;
- for(let oy=-2;oy<=2;oy++)for(let ox=-2;ox<=2;ox++){const sx=clamp(cx+ox,0,w-1),sz=clamp(cz+oy,0,h-1),sample=elevationPixels[sz*w+sx];if(sample<=elevationBaselineMeters)continue;const weight=weights[ox+2]*weights[oy+2];total+=sample*weight;weightTotal+=weight}
- const softened=weightTotal?total/weightTotal:raw;
- // Cape Fear is a low-relief coastal plain. Keep real elevations, but use a restrained vertical scale.
- return Math.max(0,(softened-elevationBaselineMeters)*.045);
+ const cx=Math.round(u),cz=Math.round(v),near=[];
+ // Median-filter the local DEM samples first. This removes isolated bad elevation
+ // cells that appear as needle-like spikes, without flattening broad landforms.
+ for(let oy=-2;oy<=2;oy++)for(let ox=-2;ox<=2;ox++){
+  const sx=clamp(cx+ox,0,w-1),sz=clamp(cz+oy,0,h-1),sample=elevationPixels[sz*w+sx];
+  if(Number.isFinite(sample)&&sample>elevationBaselineMeters)near.push(sample);
+ }
+ if(!near.length)return 0;
+ near.sort((a,b)=>a-b);
+ const median=near[Math.floor(near.length/2)];
+ // Lightly blend the median with the interpolated source surface, then use a
+ // much gentler vertical exaggeration for the very flat Cape Fear coastal plain.
+ const softened=median*.7+Math.min(raw,median*1.8)*.3;
+ return Math.max(0,(softened-elevationBaselineMeters)*.012);
 }
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
 function biomeColor(x,z,h){if(h<=.001)return new THREE.Color(0x477f91);const meters=h/.045;if(meters<1.2)return new THREE.Color(0xc7b98f).lerp(new THREE.Color(0x9aab83),smooth(0,1.2,meters));const m=moistureAt(x,z),low=new THREE.Color(0x8da77a),wet=new THREE.Color(0x718d68),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x9aaa72);let color=low.clone();color.lerp(wet,smooth(1.2,4.5,m)*.55);color.lerp(pine,smooth(.48,.72,m)*.62);color.lerp(upland,smooth(8,18,meters)*.38);return color}
