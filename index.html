@@ -69,7 +69,7 @@ function terrainAt(x,z){
  // Lightly blend the median with the interpolated source surface, then use a
  // much gentler vertical exaggeration for the very flat Cape Fear coastal plain.
  const softened=median*.7+Math.min(raw,median*1.8)*.3;
- return Math.max(0,(softened-elevationBaselineMeters)*.012);
+ return Math.max(0,(softened-elevationBaselineMeters)*.0012);
 }
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
 function biomeColor(x,z,h){if(h<=.001)return new THREE.Color(0x477f91);const meters=h/.045;if(meters<1.2)return new THREE.Color(0xc7b98f).lerp(new THREE.Color(0x9aab83),smooth(0,1.2,meters));const m=moistureAt(x,z),low=new THREE.Color(0x8da77a),wet=new THREE.Color(0x718d68),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x9aaa72);let color=low.clone();color.lerp(wet,smooth(1.2,4.5,m)*.55);color.lerp(pine,smooth(.48,.72,m)*.62);color.lerp(upland,smooth(8,18,meters)*.38);return color}
@@ -88,8 +88,8 @@ async function loadHydrography(){
  }catch(err){hydroMask=null;console.error("USGS filled hydrography load failed",err);toast("USGS water data unavailable: "+(err.message||"network error"))}
 }
 function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;buildings=[];roads=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();ground.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})));makeWater();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated')}
-function makeInlandWater(){if(!hydroMask)return;const water=[],cell=.18,w=4096,h=4096;for(let x=-HALF;x<HALF;x+=cell)for(let z=-HALF;z<HALF;z+=cell){const wx=x+cell/2,wz=z+cell/2,px=Math.round((1-(wx+HALF)/WORLD)*(w-1)),pz=Math.round((1-(wz+HALF)/WORLD)*(h-1));if(hydroMask[pz*w+px]){const y=.045;water.push(x,y,z,x+cell,y,z,x+cell,y,z+cell,x,y,z,x+cell,y,z+cell,x,y,z+cell)}}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(water,3));wg.computeVertexNormals();const inland=new THREE.Mesh(wg,new THREE.MeshStandardMaterial({color:0x287f9d,roughness:.22,metalness:0,side:THREE.DoubleSide}));inland.userData.isWater=true;ground.add(inland)}
-function makeWater(){const positions=[],step=.12;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){if(terrainAt(x+step/2,z+step/2)<=.001){const y=0;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));mesh.position.y=.045;mesh.userData.isWater=true;ground.add(mesh);}
+function makeInlandWater(){if(!hydroMask)return;const water=[],cell=.18,w=4096,h=4096;for(let x=-HALF;x<HALF;x+=cell)for(let z=-HALF;z<HALF;z+=cell){const wx=x+cell/2,wz=z+cell/2,px=Math.round((1-(wx+HALF)/WORLD)*(w-1)),pz=Math.round((1-(wz+HALF)/WORLD)*(h-1));if(hydroMask[pz*w+px]){const y=.001;water.push(x,y,z,x+cell,y,z,x+cell,y,z+cell,x,y,z,x+cell,y,z+cell,x,y,z+cell)}}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(water,3));wg.computeVertexNormals();const inland=new THREE.Mesh(wg,new THREE.MeshStandardMaterial({color:0x287f9d,roughness:.22,metalness:0,side:THREE.DoubleSide}));inland.userData.isWater=true;ground.add(inland)}
+function makeWater(){const positions=[],step=.12;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){if(terrainAt(x+step/2,z+step/2)<=.001){const y=0;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));mesh.position.y=.001;mesh.userData.isWater=true;ground.add(mesh);}
 async function makeRivers(){
  const source="https://3dhp.nationalmap.gov/arcgis/rest/services/usgs_3dhp_all/FeatureServer/50/query",west=-78.56,east=-77.52,south=33.81,north=34.67,centerLon=(west+east)/2,centerLat=(south+north)/2,scaleX=WORLD/((east-west)*111.32*Math.cos(centerLat*Math.PI/180)),scaleZ=WORLD/((north-south)*111.32),toWorld=([lon,lat])=>[(lon-centerLon)*111.32*Math.cos(centerLat*Math.PI/180)*scaleX,-(lat-centerLat)*111.32*scaleZ],bounds=JSON.stringify({xmin:west,ymin:south,xmax:east,ymax:north,spatialReference:{wkid:4326}}),riverMat=new THREE.MeshStandardMaterial({color:0x247d9c,roughness:.24,metalness:0,side:THREE.DoubleSide}),network=new THREE.Group();network.name="USGS 3DHP flowlines";ground.add(network);
  const params=new URLSearchParams({where:"featuretype IN (1,2,3)",geometry:bounds,geometryType:"esriGeometryEnvelope",inSR:"4326",spatialRel:"esriSpatialRelIntersects",outFields:"gnisidlabel,featuretype,featuretypelabel,lengthkm,streamorder",returnGeometry:"true",returnZ:"false",returnM:"false",outSR:"4326",resultRecordCount:"2000",orderByFields:"OBJECTID",f:"geojson"});
@@ -106,7 +106,7 @@ async function makeRivers(){
   if(!/cape fear river/i.test(name)||length<1)continue;
   // Estimate a channel-scale half-width from stream order and length; let the
   // surrounding DEM banks naturally clip the water surface where the valley rises.
-  const maxHalfWidth=clamp(.25+Math.sqrt(Math.max(length,.02))*.12+Math.max(0,order-1)*.22,.45,4.5);
+  const maxHalfWidth=clamp(.8+Math.sqrt(Math.max(length,.02))*.35+Math.max(0,order-1)*.65,1.5,8.0);
   for(const path of paths){
    if(!path||path.length<2)continue;
    const rawPts=path.map(toWorld).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));
@@ -123,17 +123,17 @@ async function makeRivers(){
      const center=Math.max(.08,terrainAt(p[0],p[1]));
      // Find the valley floor on both sides of the mapped channel. A single,
      // level water surface fills the bed instead of climbing the sandy banks.
-     const findBank=(sign)=>{let width=.06;for(let d=.06;d<=maxHalfWidth;d+=.04){const h=terrainAt(p[0]+nx*d*sign,p[1]+nz*d*sign);if(h>center+.16){break}width=d}return width};
+     const findBank=(sign)=>{let width=.06;for(let d=.06;d<=maxHalfWidth;d+=.04){const h=terrainAt(p[0]+nx*d*sign,p[1]+nz*d*sign);if(h>center+.06){break}width=d}return width};
      const leftWidth=findBank(1),rightWidth=findBank(-1);
      const lx=p[0]+nx*leftWidth,lz=p[1]+nz*leftWidth,rx=p[0]-nx*rightWidth,rz=p[1]-nz*rightWidth;
-     const waterY=center+.045;
+     const waterY=.001;
      verts.push(lx,waterY,lz,rx,waterY,rz);
      if(i<run.length-1){const k=i*2;faces.push(k,k+1,k+2,k+1,k+3,k+2)}
     }
     const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));g.setIndex(faces);g.computeVertexNormals();
     const mesh=new THREE.Mesh(g,riverMat);mesh.userData.riverName=name;network.add(mesh);rendered++;run=[];
    };
-   for(const p of pts){if(terrainAt(p[0],p[1])>.12)run.push(p);else drawRun()}
+   for(const p of pts){if(terrainAt(p[0],p[1])>.03)run.push(p);else drawRun()}
    drawRun();
   }
  }
