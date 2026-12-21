@@ -432,7 +432,23 @@ function addBuilding(initial=false){
   const x=base.x1+(base.x2-base.x1)*t,z=base.z1+(base.z2-base.z1)*t;
   const side=hash(day+3,seed)>.5?1:-1,nx=base.nx*side,nz=base.nz*side;
   const reach=.24+Math.min(.4,buildings.length*.008);
-  makeRoad(x,z,x+nx*reach+(base.x2-base.x1)*.12,z+nz*reach+(base.z2-base.z1)*.12);
+  // Side streets should branch clearly away from the main street, not run
+  // beside it. Check the proposed street's midpoint against nearby segments
+  // and reject close, nearly-parallel overlaps.
+  const endX=x+nx*reach+(base.x2-base.x1)*.035;
+  const endZ=z+nz*reach+(base.z2-base.z1)*.035;
+  const midX=(x+endX)*.5,midZ=(z+endZ)*.5;
+  const newDX=endX-x,newDZ=endZ-z,newLen=Math.hypot(newDX,newDZ);
+  const crowded=streetSegments.some(seg=>{
+   const sx=seg.x2-seg.x1,sz=seg.z2-seg.z1,segLen=Math.hypot(sx,sz);
+   if(segLen<.001)return false;
+   const t=Math.max(0,Math.min(1,((midX-seg.x1)*sx+(midZ-seg.z1)*sz)/(segLen*segLen)));
+   const nearX=seg.x1+sx*t,nearZ=seg.z1+sz*t;
+   const distance=Math.hypot(midX-nearX,midZ-nearZ);
+   const parallel=Math.abs((newDX*sx+newDZ*sz)/(newLen*segLen));
+   return distance<.065&&parallel>.68;
+  });
+  if(!crowded)makeRoad(x,z,endX,endZ);
  }
  return placed;
 }
