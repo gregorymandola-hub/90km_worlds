@@ -104,7 +104,7 @@ async function makeRivers(){
    const pts=path.map(toWorld).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));
    if(pts.length<2)continue;totalPoints+=pts.length;
    // Rasterize channel footprints so the terrain itself is lowered beneath water.
-   channelCtx.strokeStyle='#fff';channelCtx.lineWidth=Math.max(1.5,width*2*1024/WORLD);channelCtx.beginPath();pts.forEach((p,i)=>{const px=(p[0]+HALF)/WORLD*1024,py=(HALF-p[1])/WORLD*1024;if(i===0)channelCtx.moveTo(px,py);else channelCtx.lineTo(px,py)});channelCtx.stroke();
+   channelCtx.strokeStyle='#fff';channelCtx.lineWidth=Math.max(1.5,width*2*1024/WORLD);channelCtx.beginPath();pts.forEach((p,i)=>{const px=(HALF-p[0])/WORLD*1024,py=(p[1]+HALF)/WORLD*1024;if(i===0)channelCtx.moveTo(px,py);else channelCtx.lineTo(px,py)});channelCtx.stroke();
    // Split at the shoreline: never draw a river ribbon out over the ocean.
    let run=[];
    const drawRun=()=>{
