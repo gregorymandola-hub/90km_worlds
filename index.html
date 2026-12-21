@@ -279,30 +279,42 @@ function makeRoad(x1,z1,x2,z2){
  streetSegments.push({x1,z1,x2,z2,nx,nz,len});
 }
 function addBuilding(initial=false){
- if(!settlement||!streetSegments.length)return;
- // Choose a road frontage and place homes beside it, facing the street.
- const candidates=streetSegments.filter(s=>s.len>.035);
- if(!candidates.length)return;
+ if(!settlement||!streetSegments.length)return false;
+ const candidates=streetSegments.filter(s=>s.len>.055);
+ if(!candidates.length)return false;
  let placed=false;
- for(let attempt=0;attempt<18&&!placed;attempt++){
-  const seg=candidates[Math.floor(hash(day+buildings.length+attempt*17,seed)*candidates.length)];
-  const t=initial?(.12+.76*((buildings.length-1)%5)/4):(.16+.68*hash(day+attempt*3.1,buildings.length)*1);
-  const side=(hash(buildings.length*7+attempt,day+seed)>.5?1:-1);
-  const offset=initial?.035:(.035+Math.min(.12,Math.floor(buildings.length/8)*.012));
-  const x=seg.x1+(seg.x2-seg.x1)*t+seg.nx*offset*side;
-  const z=seg.z1+(seg.z2-seg.z1)*t+seg.nz*offset*side;
-  const h=terrainAt(x,z);if(h<.0018||h>.055)continue;
-  if(buildings.some(b=>Math.hypot(b.position.x-x,b.position.z-z)<.035))continue;
-  const s=initial?.018:(.018+Math.min(.009,buildings.length*.00008));
-  const house=makeHouse(x,z,s,buildings.length%3);
-  house.rotation.y=Math.atan2(seg.x2-seg.x1,seg.z2-seg.z1);
-  buildings.push(house);placed=true;
+ for(let attempt=0;attempt<28&&!placed;attempt++){
+  // Founding homes are distributed along the original village street in order.
+  const seg=initial
+   ? candidates[(buildings.length-1)%candidates.length]
+   : candidates[Math.floor(hash(day+buildings.length+attempt*17,seed)*candidates.length)];
+  const t=initial?.5:(.12+.76*hash(day+attempt*3.1,buildings.length));
+  const side=initial?(buildings.length%2===0?1:-1):(hash(buildings.length*7+attempt,day+seed)>.5?1:-1);
+  const size=initial?.018:(.018+Math.min(.009,buildings.length*.00008));
+  const depth=size;
+  // The house's front (+Z) points toward the road. Keep the porch and footprint
+  // clear of the road surface by including their full projection in the setback.
+  const offset=.0045+depth*.88+.012+Math.min(.012,Math.floor(buildings.length/12)*.002);
+  const roadX=seg.x1+(seg.x2-seg.x1)*t;
+  const roadZ=seg.z1+(seg.z2-seg.z1)*t;
+  const x=roadX+seg.nx*offset*side;
+  const z=roadZ+seg.nz*offset*side;
+  const h=terrainAt(x,z);
+  if(h<.0018||h>.055)continue;
+  // Reject placements whose complete house footprints would crowd another home.
+  const clearance=size*.95+.018;
+  if(buildings.some(b=>Math.hypot(b.position.x-x,b.position.z-z)<clearance))continue;
+  const house=makeHouse(x,z,size,buildings.length%3);
+  const towardRoadX=-seg.nx*side,towardRoadZ=-seg.nz*side;
+  house.rotation.y=Math.atan2(towardRoadX,towardRoadZ);
+  buildings.push(house);
+  placed=true;
  }
- // As the hamlet fills its first frontage, extend a side lane from an existing
- // street junction. The lane bends slightly instead of pointing at the hall.
+ // Extend the street network only after enough frontage has filled in.
  if(!initial&&placed&&buildings.length%7===0&&streetSegments.length<18){
   const base=candidates[Math.floor(hash(buildings.length,seed)*candidates.length)];
-  const t=.35+.3*hash(day,buildings.length),x=base.x1+(base.x2-base.x1)*t,z=base.z1+(base.z2-base.z1)*t;
+  const t=.35+.3*hash(day,buildings.length);
+  const x=base.x1+(base.x2-base.x1)*t,z=base.z1+(base.z2-base.z1)*t;
   const side=hash(day+3,seed)>.5?1:-1,nx=base.nx*side,nz=base.nz*side;
   const reach=.24+Math.min(.4,buildings.length*.008);
   makeRoad(x,z,x+nx*reach+(base.x2-base.x1)*.12,z+nz*reach+(base.z2-base.z1)*.12);
