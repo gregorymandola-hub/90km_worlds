@@ -443,24 +443,7 @@ function createPerson(index){
  const role=index%7===0?'farmer':index%11===0?'merchant':index%5===0?'builder':'resident';
  return {group:g,role,home:null,target:null,goal:'home',decision:0,speed:.018+hash(index,seed)*.012,seed:index};
 }
-function choosePersonGoal(p){
- const roll=hash(p.seed+Math.floor(day*3),seed);
- if(p.role==='farmer'&&farms.length&&roll<.58){
-  const f=farms[Math.floor(roll*farms.length)%farms.length];p.target={x:f.position.x+(roll-.5)*.12,z:f.position.z+(roll-.5)*.1};p.goal='farm';
- }else if(p.role==='merchant'&&shops.length&&roll<.72){
-  const sh=shops[Math.floor(roll*shops.length)%shops.length];p.target={x:sh.position.x+(roll-.5)*.035,z:sh.position.z+.025};p.goal='shop';
- }else if(roll<.22&&shops.length){
-  const sh=shops[Math.floor(roll*shops.length)%shops.length];p.target={x:sh.position.x+(roll-.5)*.04,z:sh.position.z+.035};p.goal='market';
- }else if(roll<.36&&buildings.length){
-  const b=buildings[Math.floor(roll*buildings.length)%buildings.length];p.target={x:b.position.x+(roll-.5)*.04,z:b.position.z+.03};p.goal='visit';
- }else if(farms.length&&roll<.52){
-  const f=farms[Math.floor(roll*farms.length)%farms.length];p.target={x:f.position.x+(roll-.5)*.1,z:f.position.z+.12};p.goal='field';
- }else{
-  const b=buildings[1+Math.floor(roll*Math.max(1,buildings.length-1))]||buildings[0];
-  p.target={x:b.position.x+(roll-.5)*.04,z:b.position.z+(roll-.5)*.04};p.goal='home';
- }
- p.decision=1.5+roll*5;
-}
+
 function updatePeople(dt){
  const desired=Math.min(300,Math.floor(population));
  while(people.length<desired)people.push(createPerson(people.length));
@@ -665,7 +648,7 @@ function simulate(dt){
  settlement.level=population>=1500?'City':population>=400?'Large town':population>=100?'Town':'Hamlet';
  updateHUD();
 }
-function updateHUD(){document.getElementById('date').textContent='DAY '+String(Math.floor(day)).padStart(3,'0')+' · YEAR '+String(Math.floor((day-1)/365)+1).padStart(2,'0');document.getElementById('population').textContent='POPULATION '+Math.floor(population).toLocaleString();document.getElementById('area').textContent='LAND 8,100 KM²';if(settlement){document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;document.getElementById('settlementinfo').textContent=Math.floor(population).toLocaleString()+' residents · '+(buildings.length-1)+' homes · '+shops.length+' shops · '+farms.length+' farms · '+roads.length+' road segments · '+housingCapacity+' housing capacity · '+Math.floor(food)+' food · '+people.length+' active residents.'}}
+
 function updateHUD(){
  document.getElementById('date').textContent='DAY '+String(Math.floor(day)).padStart(3,'0')+' · YEAR '+String(Math.floor((day-1)/365)+1).padStart(2,'0');
  document.getElementById('population').textContent='POPULATION '+Math.floor(population).toLocaleString();
