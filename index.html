@@ -95,7 +95,9 @@ async function makeRivers(){
   // Keep meaningful rivers and established streams; discard short isolated headwater fragments.
   const named=!!(props.gnisidlabel||props.GNISIDLABEL);
   if(length<(named?1.5:2.5)||(!named&&order<2))continue;
-  const width=clamp(.055+Math.sqrt(Math.max(length,.02))*.018+Math.max(0,order-1)*.026,.065,.34);
+  // Estimate a channel-scale half-width from stream order and length; let the
+  // surrounding DEM banks naturally clip the water surface where the valley rises.
+  const maxHalfWidth=clamp(.12+Math.sqrt(Math.max(length,.02))*.045+Math.max(0,order-1)*.11,.22,1.15);
   for(const path of paths){
    if(!path||path.length<2)continue;
    const pts=path.map(toWorld).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));
@@ -107,10 +109,14 @@ async function makeRivers(){
     const verts=[],faces=[];
     for(let i=0;i<run.length;i++){
      const p=run[i],prev=run[Math.max(0,i-1)],next=run[Math.min(run.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len;
-     const lx=p[0]+nx*width,lz=p[1]+nz*width,rx=p[0]-nx*width,rz=p[1]-nz*width;
-     const center=Math.max(.10,terrainAt(p[0],p[1])),left=terrainAt(lx,lz),right=terrainAt(rx,rz);
-     const ly=left>.03?left+.035:center+.035,ry=right>.03?right+.035:center+.035;
-     verts.push(lx,ly,lz,rx,ry,rz);
+     const center=Math.max(.08,terrainAt(p[0],p[1]));
+     // Find the valley floor on both sides of the mapped channel. A single,
+     // level water surface fills the bed instead of climbing the sandy banks.
+     const findBank=(sign)=>{let width=.08;for(let d=.08;d<=maxHalfWidth;d+=.06){const h=terrainAt(p[0]+nx*d*sign,p[1]+nz*d*sign);if(h>center+.42){break}width=d}return width};
+     const leftWidth=findBank(1),rightWidth=findBank(-1);
+     const lx=p[0]+nx*leftWidth,lz=p[1]+nz*leftWidth,rx=p[0]-nx*rightWidth,rz=p[1]-nz*rightWidth;
+     const waterY=center+.045;
+     verts.push(lx,waterY,lz,rx,waterY,rz);
      if(i<run.length-1){const k=i*2;faces.push(k,k+1,k+2,k+1,k+3,k+2)}
     }
     const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));g.setIndex(faces);g.computeVertexNormals();
