@@ -633,12 +633,12 @@ function runCityPlanner(){
  const dockNeeded=docks.length<Math.max(1,Math.floor(population/280));
  // The town expands streets only when it needs frontage for a building.
  if(farmsNeeded){
-  const p=findOpenLand(.35,3.8,140);
+  const p=findOpenLand(.42,1.15+Math.min(.85,population/900),180);
   if(p&&makeFarm(p.x,p.z,.18)){food=Math.min(foodCapacity,food+10);toast('The settlement planned new farmland')}
  }else if(homesNeeded){
   addBuilding(false);
  }else if(shopsNeeded){
-  const p=findOpenLand(.08,1.8,100);if(p){makeShop(p.x,p.z,.016);toast('A new market opened')}
+  const p=findOpenLand(.08,.72+Math.min(.35,population/1400),140);if(p){makeShop(p.x,p.z,.016);toast('A new market opened')}
  }else if(dockNeeded){
   addAutonomousDock();
  }
