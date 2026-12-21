@@ -40,7 +40,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.domElement.tab
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=.08;controls.maxDistance=190;
 scene.add(new THREE.HemisphereLight(0xe8f1e9,0x68705b,1.45));const sun=new THREE.DirectionalLight(0xfff1d6,2.0);sun.position.set(-45,85,35);scene.add(sun);
 const ground=new THREE.Group();scene.add(ground);const city=new THREE.Group();scene.add(city);const overlay=new THREE.Group();scene.add(overlay);
-const WORLD_SEED=731942;let riverGuide=[];let streetSegments=[];let heightData=null,elevationPixels=null,hydroMask=null,elevationBaselineMeters=0,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,housingCapacity=0,pendingConstruction=0,food=0,foodCapacity=0,farmBuildTimer=0,shops=[],farms=[],constructionSites=[],buildings=[],roads=[],lastTick=0;const keys=new Set();
+const WORLD_SEED=731942;let riverGuide=[];let streetSegments=[];let heightData=null,elevationPixels=null,hydroMask=null,elevationBaselineMeters=0,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,housingCapacity=0,pendingConstruction=0,food=0,foodCapacity=0,farmBuildTimer=0,shops=[],farms=[],constructionSites=[],people=[],buildings=[],roads=[],lastTick=0;const keys=new Set();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
 function noise(x,z){let ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;fx=fx*fx*(3-2*fx);fz=fz*fz*(3-2*fz);let a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz}
@@ -139,7 +139,7 @@ function makeVegetation(){
  for(const [mesh,count] of [[trunks,nt],[pines,np],[canopies,nc],[shrubs,ns]]){mesh.count=count;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();ground.add(mesh)}
  console.info("Cape Fear dense inland forests",{trees:nt,pines:np,broadleafCanopies:nc,shrubs:ns});
 }
-function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;housingCapacity=0;pendingConstruction=0;food=0;foodCapacity=0;farmBuildTimer=0;shops=[];farms=[];constructionSites=[];buildings=[];roads=[];streetSegments=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();ground.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})));makeVegetation();makeWater();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated')}
+function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;housingCapacity=0;pendingConstruction=0;food=0;foodCapacity=0;farmBuildTimer=0;shops=[];farms=[];constructionSites=[];people=[];buildings=[];roads=[];streetSegments=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();ground.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})));makeVegetation();makeWater();const grid=new THREE.GridHelper(WORLD,18,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 90 × 90 km world generated')}
 function makeInlandWater(){if(!hydroMask)return;const water=[],cell=.18,w=4096,h=4096;for(let x=-HALF;x<HALF;x+=cell)for(let z=-HALF;z<HALF;z+=cell){const wx=x+cell/2,wz=z+cell/2,px=Math.round((1-(wx+HALF)/WORLD)*(w-1)),pz=Math.round((1-(wz+HALF)/WORLD)*(h-1));if(hydroMask[pz*w+px]){const y=.001;water.push(x,y,z,x+cell,y,z,x+cell,y,z+cell,x,y,z,x+cell,y,z+cell,x,y,z+cell)}}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(water,3));wg.computeVertexNormals();const inland=new THREE.Mesh(wg,new THREE.MeshStandardMaterial({color:0x287f9d,roughness:.22,metalness:0,side:THREE.DoubleSide}));inland.userData.isWater=true;ground.add(inland)}
 function makeWater(){const positions=[],step=.12;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){if(terrainAt(x+step/2,z+step/2)<=.001){const y=0;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));mesh.position.y=.001;mesh.userData.isWater=true;ground.add(mesh);}
 async function makeRivers(){
@@ -436,6 +436,55 @@ function addBuilding(initial=false){
  }
  return placed;
 }
+function createPerson(index){
+ const g=new THREE.Group();
+ const shirtColors=[0x6e5140,0x6d7650,0x8b7654,0x596b70,0x806044,0x62534b];
+ const shirt=new THREE.MeshStandardMaterial({color:shirtColors[index%shirtColors.length],roughness:1});
+ const skin=new THREE.MeshStandardMaterial({color:0xb98e6b,roughness:1});
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.0015,.002,.006,5),shirt);
+ body.position.y=.004;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.0015,5,4),skin);
+ head.position.y=.008;g.add(head);
+ const x=settlement.x+(hash(index,seed)-.5)*.16,z=settlement.z+(hash(index+91,seed)-.5)*.16;
+ g.position.set(x,terrainAt(x,z)+.001,z);city.add(g);
+ const role=index%7===0?'farmer':index%11===0?'merchant':index%5===0?'builder':'resident';
+ return {group:g,role,home:null,target:null,goal:'home',decision:0,speed:.018+hash(index,seed)*.012,seed:index};
+}
+function choosePersonGoal(p){
+ const roll=hash(p.seed+Math.floor(day*3),seed);
+ if(p.role==='farmer'&&farms.length&&roll<.58){
+  const f=farms[Math.floor(roll*farms.length)%farms.length];p.target={x:f.position.x+(roll-.5)*.12,z:f.position.z+(roll-.5)*.1};p.goal='farm';
+ }else if(p.role==='merchant'&&shops.length&&roll<.72){
+  const sh=shops[Math.floor(roll*shops.length)%shops.length];p.target={x:sh.position.x+(roll-.5)*.035,z:sh.position.z+.025};p.goal='shop';
+ }else if(roll<.22&&shops.length){
+  const sh=shops[Math.floor(roll*shops.length)%shops.length];p.target={x:sh.position.x+(roll-.5)*.04,z:sh.position.z+.035};p.goal='market';
+ }else if(roll<.36&&buildings.length){
+  const b=buildings[Math.floor(roll*buildings.length)%buildings.length];p.target={x:b.position.x+(roll-.5)*.04,z:b.position.z+.03};p.goal='visit';
+ }else if(farms.length&&roll<.52){
+  const f=farms[Math.floor(roll*farms.length)%farms.length];p.target={x:f.position.x+(roll-.5)*.1,z:f.position.z+.12};p.goal='field';
+ }else{
+  const b=buildings[1+Math.floor(roll*Math.max(1,buildings.length-1))]||buildings[0];
+  p.target={x:b.position.x+(roll-.5)*.04,z:b.position.z+(roll-.5)*.04};p.goal='home';
+ }
+ p.decision=1.5+roll*5;
+}
+function updatePeople(dt){
+ const desired=Math.min(300,Math.floor(population));
+ while(people.length<desired)people.push(createPerson(people.length));
+ while(people.length>desired){const p=people.pop();city.remove(p.group);}
+ for(const p of people){
+  p.decision-=dt;
+  if(!p.target||p.decision<=0||Math.hypot(p.target.x-p.group.position.x,p.target.z-p.group.position.z)<.008)choosePersonGoal(p);
+  if(!p.target)continue;
+  const dx=p.target.x-p.group.position.x,dz=p.target.z-p.group.position.z,dist=Math.hypot(dx,dz);
+  if(dist>.004){
+   const step=Math.min(dist,p.speed*dt);
+   p.group.position.x+=dx/dist*step;p.group.position.z+=dz/dist*step;
+   p.group.rotation.y=Math.atan2(dx,dz);
+   p.group.position.y=terrainAt(p.group.position.x,p.group.position.z)+.001;
+  }
+ }
+}
 function simulate(dt){
  if(!settlement||dt<=0)return;
  day+=dt;
@@ -470,10 +519,11 @@ function simulate(dt){
   }
  }
  advanceConstruction(dt);
+ updatePeople(dt);
  settlement.level=population>=1500?'City':population>=400?'Large town':population>=100?'Town':'Hamlet';
  updateHUD()
 }
-function updateHUD(){document.getElementById('date').textContent='DAY '+String(Math.floor(day)).padStart(3,'0')+' · YEAR '+String(Math.floor((day-1)/365)+1).padStart(2,'0');document.getElementById('population').textContent='POPULATION '+Math.floor(population).toLocaleString();document.getElementById('area').textContent='LAND 8,100 KM²';if(settlement){document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;document.getElementById('settlementinfo').textContent=Math.floor(population).toLocaleString()+' residents · '+(buildings.length-1)+' homes · '+shops.length+' shops · '+farms.length+' farms · '+roads.length+' road segments · '+housingCapacity+' housing capacity · '+Math.floor(food)+' food.'}}
+function updateHUD(){document.getElementById('date').textContent='DAY '+String(Math.floor(day)).padStart(3,'0')+' · YEAR '+String(Math.floor((day-1)/365)+1).padStart(2,'0');document.getElementById('population').textContent='POPULATION '+Math.floor(population).toLocaleString();document.getElementById('area').textContent='LAND 8,100 KM²';if(settlement){document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;document.getElementById('settlementinfo').textContent=Math.floor(population).toLocaleString()+' residents · '+(buildings.length-1)+' homes · '+shops.length+' shops · '+farms.length+' farms · '+roads.length+' road segments · '+housingCapacity+' housing capacity · '+Math.floor(food)+' food · '+people.length+' active residents.'}}
 function toast(s){const el=document.getElementById('toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
 document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d'].includes(k)){keys.add(k);e.preventDefault()}});document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
 function moveCamera(dt){const forward=new THREE.Vector3(controls.target.x-camera.position.x,0,controls.target.z-camera.position.z).normalize(),right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize(),move=new THREE.Vector3();if(keys.has('w'))move.add(forward);if(keys.has('s'))move.sub(forward);if(keys.has('d'))move.add(right);if(keys.has('a'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(24*dt);const nx=clamp(controls.target.x+move.x,-43,43),nz=clamp(controls.target.z+move.z,-43,43);move.set(nx-controls.target.x,0,nz-controls.target.z);camera.position.add(move);controls.target.add(move)}}
