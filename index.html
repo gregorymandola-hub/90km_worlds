@@ -111,22 +111,22 @@ function makeVegetation(){
  };
  // Sample the full inland region. Low, exposed coastal/barrier-island ground is
  // intentionally excluded; the western half receives a much denser forest.
- const cells=220,cell=WORLD/cells;
+ const cells=260,cell=WORLD/cells;
  for(let ix=0;ix<cells&&nt<45000;ix++)for(let iz=0;iz<cells&&nt<45000;iz++){
   const gx=-HALF+(ix+.5)*cell,gz=-HALF+(iz+.5)*cell;
   const x=gx+(hash(ix*7.1,iz*3.7)-.5)*cell*.8,z=gz+(hash(ix*2.9,iz*8.3)-.5)*cell*.8;
   const f=forest(x,z),west=x>0.5;
-  const threshold=west?.36:.52;
-  if(f<threshold||hash(ix*11.3,iz*13.7)>(west?.92:.7))continue;
+  const threshold=west?.30:.45;
+  if(f<threshold||hash(ix*11.3,iz*13.7)>(west?.95:.78))continue;
   const clearing=noise(x*1.35+91,z*1.35-37);
-  if(clearing<(west?.12:.24))continue;
+  if(clearing<(west?.07:.16))continue;
   const h=terrainAt(x,z);
   // Keep trees off beaches, tidal flats, and the narrow barrier islands.
-  if(h<.0035||h>.032)continue;
-  const count=(west?2:1)+(f>(west?.57:.68)?1:0)+(west&&f>.76&&hash(ix*53,iz*17)>.45?1:0);
+  if(h<.0018||h>.055)continue;
+  const count=(west?2:1)+(f>(west?.54:.64)?1:0)+(west&&f>.73&&hash(ix*53,iz*17)>.45?1:0);
   for(let k=0;k<count&&nt<45000;k++){
    const tx=x+(hash(ix*17+k*3.1,iz*29+k*7.7)-.5)*cell*.82,tz=z+(hash(ix*23+k*5.3,iz*41+k*2.9)-.5)*cell*.82;
-   const th=terrainAt(tx,tz);if(th<.0035||th>.032)continue;
+   const th=terrainAt(tx,tz);if(th<.0018||th>.055)continue;
    const pine=moistureAt(tx,tz)<.48||hash(ix*19+k,iz*23)>.62;
    const treeH=(pine?.010:.009)+hash(ix*5.3+k,iz*9.1)*.013,rad=treeH*(pine?.29:.36),rot=hash(ix*17+k,iz*29)*Math.PI*2;
    dummy.position.set(tx,th+treeH*.38,tz);dummy.rotation.set(0,rot,0);dummy.scale.set(treeH*.075,treeH*.76,treeH*.075);dummy.updateMatrix();trunks.setMatrixAt(nt,dummy.matrix);
