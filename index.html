@@ -523,20 +523,54 @@ function findOpenLand(minRadius=.12,maxRadius=2.2,attempts=90){
  return null;
 }
 function extendRoadNetwork(){
- if(!settlement||!streetSegments.length)return false;
- const ranked=streetSegments.map(seg=>({seg,score:Math.hypot((seg.x1+seg.x2)*.5-settlement.x,(seg.z1+seg.z2)*.5-settlement.z)})).sort((a,b)=>b.score-a.score);
- for(let attempt=0;attempt<Math.min(18,ranked.length);attempt++){
-  const seg=ranked[(attempt+Math.floor(day/23))%ranked.length].seg,t=.62+hash(attempt,Math.floor(day))* .28;
-  const x=seg.x1+(seg.x2-seg.x1)*t,z=seg.z1+(seg.z2-seg.z1)*t;
-  const dx=x-settlement.x,dz=z-settlement.z,len=Math.hypot(dx,dz)||1,side=(hash(attempt+7,day)>.5?1:-1);
-  const base=Math.atan2(dx/len,dz/len)+side*(.48+hash(attempt+11,day)*.65);
-  for(const turn of [0,-.22,.22,-.48,.48]){
-   const angle=base+turn,reach=.32+Math.min(.8,streetSegments.length*.012),ex=x+Math.sin(angle)*reach,ez=z+Math.cos(angle)*reach;
-   let land=true;
-   for(let k=1;k<=16;k++){const f=k/16;if(!isBuildableLand(x+(ex-x)*f,z+(ez-z)*f)){land=false;break}}
-   if(!land)continue;
-   const midX=(x+ex)/2,midZ=(z+ez)/2;
-   if(streetSegments.some(q=>Math.hypot((q.x1+q.x2)*.5-midX,(q.z1+q.z2)*.5-midZ)<.09))continue;
+ if(!settlement||!streetSegments.length||streetSegments.length>=22)return false;
+ // Grow a compact, connected street plan. Never scatter roads randomly across the map.
+ const candidates=streetSegments
+  .map(seg=>({seg,score:Math.hypot((seg.x1+seg.x2)*.5-settlement.x,(seg.z1+seg.z2)*.5-settlement.z)}))
+  .sort((a,b)=>b.score-a.score);
+ const pointSegmentDistance=(px,pz,seg)=>{
+  const dx=seg.x2-seg.x1,dz=seg.z2-seg.z1,l2=dx*dx+dz*dz||1;
+  const t=Math.max(0,Math.min(1,((px-seg.x1)*dx+(pz-seg.z1)*dz)/l2));
+  return Math.hypot(px-(seg.x1+t*dx),pz-(seg.z1+t*dz));
+ };
+ const orient=(ax,az,bx,bz,cx,cz)=>(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
+ const intersects=(a,b,c,d)=>{
+  const o1=orient(a.x,a.z,b.x,b.z,c.x,c.z),o2=orient(a.x,a.z,b.x,b.z,d.x,d.z);
+  const o3=orient(c.x,c.z,d.x,d.z,a.x,a.z),o4=orient(c.x,c.z,d.x,d.z,b.x,b.z);
+  return o1*o2<0&&o3*o4<0;
+ };
+ for(let attempt=0;attempt<Math.min(10,candidates.length);attempt++){
+  const parent=candidates[attempt].seg;
+  const t=.68+hash(attempt+Math.floor(day/90),seed)*.22;
+  const x=parent.x1+(parent.x2-parent.x1)*t,z=parent.z1+(parent.z2-parent.z1)*t;
+  const outwardX=x-settlement.x,outwardZ=z-settlement.z,outLen=Math.hypot(outwardX,outwardZ)||1;
+  const outward=Math.atan2(outwardX/outLen,outwardZ/outLen);
+  const parentAngle=Math.atan2(parent.x2-parent.x1,parent.z2-parent.z1);
+  const side=hash(attempt+31,Math.floor(day/70))>.5?1:-1;
+  // Branch away from the settlement edge, but keep a street-like angle to its parent.
+  const base=parentAngle+side*(.72+hash(attempt+7,seed)*.28);
+  for(const bend of [0,-.16,.16,-.3,.3]){
+   const angle=base+bend,reach=.18+Math.min(.18,streetSegments.length*.006);
+   const ex=x+Math.sin(angle)*reach,ez=z+Math.cos(angle)*reach;
+   if(!isBuildableLand(ex,ez))continue;
+   let valid=true;
+   // Check the whole proposed road for water, tight bends and collisions.
+   for(let k=1;k<=14;k++){
+    const f=k/14,px=x+(ex-x)*f,pz=z+(ez-z)*f;
+    if(!isBuildableLand(px,pz)){valid=false;break}
+    for(const q of streetSegments){
+     if(q===parent)continue;
+     if(pointSegmentDistance(px,pz,q)<.042){valid=false;break}
+    }
+    if(!valid)break;
+   }
+   if(!valid)continue;
+   const a={x,z},b={x:ex,z:ez};
+   for(const q of streetSegments){
+    if(q===parent)continue;
+    if(intersects(a,b,{x:q.x1,z:q.z1},{x:q.x2,z:q.z2})){valid=false;break}
+   }
+   if(!valid)continue;
    makeRoad(x,z,ex,ez);return true;
   }
  }
@@ -571,20 +605,25 @@ function addBuilding(initial=false){
   if(!isBuildableLand(x,z))return false;
   const house=makeHouse(x,z,size,buildings.length%15);house.rotation.y=Math.atan2(-seg.nx*side,-seg.nz*side);house.userData.residentCapacity=5;housingCapacity+=5;buildings.push(house);return true;
  }
- if(streetSegments.length<4||streetSegments.length%5===0)extendRoadNetwork();
- const candidates=streetSegments.filter(s=>s.len>.045).sort((a,b)=>Math.hypot((b.x1+b.x2)*.5-settlement.x,(b.z1+b.z2)*.5-settlement.z)-Math.hypot((a.x1+a.x2)*.5-settlement.x,(a.z1+a.z2)*.5-settlement.z));
- for(let attempt=0;attempt<120;attempt++){
-  const seg=candidates[(attempt+Math.floor(day/17))%Math.max(1,candidates.length)];if(!seg)break;
-  const t=.12+.76*hash(attempt+buildings.length,Math.floor(day)+seed),side=hash(attempt*3+shops.length,Math.floor(day)+buildings.length)>.5?1:-1;
-  const size=.018+Math.min(.012,buildings.length*.000025),offset=.0045+size*.88+.012;
-  const x=seg.x1+(seg.x2-seg.x1)*t+seg.nx*offset*side,z=seg.z1+(seg.z2-seg.z1)*t+seg.nz*offset*side;
-  if(!isBuildableLand(x,z))continue;
-  const clearance=size*.95+.02;
-  if(buildings.some(b=>Math.hypot(b.position.x-x,b.position.z-z)<clearance)||constructionSites.some(b=>Math.hypot(b.x-x,b.z-z)<clearance))continue;
-  const capacity=2+Math.floor(hash(buildings.length+attempt,Math.floor(day)+seed)*5),rotation=Math.atan2(-seg.nx*side,-seg.nz*side);
-  constructionSites.push(makeConstructionSite(x,z,size,buildings.length%15,rotation,capacity));return true;
- }
- return extendRoadNetwork();
+ const tryPlacement=()=>{
+  const candidates=streetSegments.filter(s=>s.len>.045).sort((a,b)=>Math.hypot((b.x1+b.x2)*.5-settlement.x,(b.z1+b.z2)*.5-settlement.z)-Math.hypot((a.x1+a.x2)*.5-settlement.x,(a.z1+a.z2)*.5-settlement.z));
+  for(let attempt=0;attempt<100;attempt++){
+   const seg=candidates[(attempt+Math.floor(day/37))%Math.max(1,candidates.length)];if(!seg)break;
+   const t=.15+.7*hash(attempt+buildings.length,Math.floor(day)+seed),side=hash(attempt*3+shops.length,Math.floor(day)+buildings.length)>.5?1:-1;
+   const size=.018+Math.min(.012,buildings.length*.000025),offset=.0045+size*.88+.012;
+   const x=seg.x1+(seg.x2-seg.x1)*t+seg.nx*offset*side,z=seg.z1+(seg.z2-seg.z1)*t+seg.nz*offset*side;
+   if(!isBuildableLand(x,z))continue;
+   const clearance=size*.95+.02;
+   if(buildings.some(b=>Math.hypot(b.position.x-x,b.position.z-z)<clearance)||constructionSites.some(b=>Math.hypot(b.x-x,b.z-z)<clearance))continue;
+   const capacity=2+Math.floor(hash(buildings.length+attempt,Math.floor(day)+seed)*5),rotation=Math.atan2(-seg.nx*side,-seg.nz*side);
+   constructionSites.push(makeConstructionSite(x,z,size,buildings.length%15,rotation,capacity));return true;
+  }
+  return false;
+ };
+ if(tryPlacement())return true;
+ // Only extend the network when there is no suitable street frontage for a needed building.
+ if(extendRoadNetwork())return tryPlacement();
+ return false;
 }
 function runCityPlanner(){
  if(!settlement)return;
@@ -592,20 +631,16 @@ function runCityPlanner(){
  const farmsNeeded=farms.length*140<population*1.08;
  const shopsNeeded=shops.length<Math.max(4,Math.floor(population/85));
  const dockNeeded=docks.length<Math.max(1,Math.floor(population/280));
- // A settlement plans for its own needs, not a fixed building-count ceiling.
+ // The town expands streets only when it needs frontage for a building.
  if(farmsNeeded){
   const p=findOpenLand(.35,3.8,140);
   if(p&&makeFarm(p.x,p.z,.18)){food=Math.min(foodCapacity,food+10);toast('The settlement planned new farmland')}
  }else if(homesNeeded){
-  if(!addBuilding(false))extendRoadNetwork();
+  addBuilding(false);
  }else if(shopsNeeded){
   const p=findOpenLand(.08,1.8,100);if(p){makeShop(p.x,p.z,.016);toast('A new market opened')}
  }else if(dockNeeded){
-  if(addAutonomousDock())toast('The settlement built a new pier')
- }else if(population>80&&Math.floor(day/90)%3===0){
-  if(!addBuilding(false))extendRoadNetwork();
- }else{
-  extendRoadNetwork();
+  addAutonomousDock();
  }
 }
 
