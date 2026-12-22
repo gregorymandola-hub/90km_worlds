@@ -172,11 +172,10 @@ function createWaterMaterial(color,roughness=.2){
 }
 function makeInlandWater(){if(!hydroMask)return;const water=[],cell=.04,w=4096,h=4096;for(let x=-HALF;x<HALF;x+=cell)for(let z=-HALF;z<HALF;z+=cell){const wx=x+cell/2,wz=z+cell/2,px=Math.round((1-(wx+HALF)/WORLD)*(w-1)),pz=Math.round((1-(wz+HALF)/WORLD)*(h-1));if(hydroMask[pz*w+px]){const y1=Math.max(.008,terrainAt(x,z)+.008),y2=Math.max(.008,terrainAt(x+cell,z)+.008),y3=Math.max(.008,terrainAt(x+cell,z+cell)+.008),y4=Math.max(.008,terrainAt(x,z+cell)+.008);water.push(x,y1,z,x+cell,y2,z,x+cell,y3,z+cell,x,y1,z,x+cell,y3,z+cell,x,y4,z+cell)}}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(water,3));wg.computeVertexNormals();const inland=new THREE.Mesh(wg,createWaterMaterial(0x267f9d,.2));inland.userData.isWater=true;ground.add(inland)}
 function makeWater(){
- // Raise the ocean over low coastal ground, but only where that ground is
- // hydraulically connected to existing ocean. This is a sea-level flood fill,
- // not a circular expansion around river centerlines.
- const step=.075,cols=Math.ceil(WORLD/step),rows=cols,count=cols*rows;
- const seaLevelMeters=4.0,seaY=seaLevelMeters*.001485*5.0;
+ // Flood the actual connected coastal plain from the ocean-facing map edges.
+ // The boundary seeds matter: narrow inlets can be missed by a coarse ocean mask.
+ const step=.06,cols=Math.ceil(WORLD/step),rows=cols,count=cols*rows;
+ const seaLevelMeters=6.0,seaY=seaLevelMeters*.001485*5.0;
  const heights=new Float32Array(count),wet=new Uint8Array(count),queue=new Uint32Array(count);
  let head=0,tail=0;
  for(let ix=0;ix<cols;ix++)for(let iz=0;iz<rows;iz++){
@@ -184,22 +183,39 @@ function makeWater(){
   const h=terrainAt(x,z);heights[id]=h;
   if(h<=.001){wet[id]=1;queue[tail++]=id}
  }
- // Spread ocean water through every neighboring cell below the chosen sea level.
+ // Every low cell touching the map boundary is a valid ocean entry point.
+ // This lets ocean water enter low coastal land even where the DEM shoreline
+ // has a narrow gap or a sub-grid inlet.
+ for(let ix=0;ix<cols;ix++)for(const iz of [0,rows-1]){
+  const id=ix*rows+iz;if(!wet[id]&&heights[id]<=seaY){wet[id]=1;queue[tail++]=id}
+ }
+ for(let iz=0;iz<rows;iz++)for(const ix of [0,cols-1]){
+  const id=ix*rows+iz;if(!wet[id]&&heights[id]<=seaY){wet[id]=1;queue[tail++]=id}
+ }
+ // Eight-way connectivity prevents diagonal low channels from being cut off.
  while(head<tail){
   const id=queue[head++],ix=Math.floor(id/rows),iz=id%rows;
   const visit=n=>{if(!wet[n]&&heights[n]<=seaY){wet[n]=1;queue[tail++]=n}};
   if(ix>0)visit(id-rows);if(ix+1<cols)visit(id+rows);
   if(iz>0)visit(id-1);if(iz+1<rows)visit(id+1);
+  if(ix>0&&iz>0)visit(id-rows-1);if(ix>0&&iz+1<rows)visit(id-rows+1);
+  if(ix+1<cols&&iz>0)visit(id+rows-1);if(ix+1<cols&&iz+1<rows)visit(id+rows+1);
  }
- const positions=[];
+ // One shared vertex grid makes the flooded region a continuous surface rather
+ // than thousands of independent quads with visible cracks.
+ const positions=new Float32Array((cols+1)*(rows+1)*3);
+ for(let ix=0;ix<=cols;ix++)for(let iz=0;iz<=rows;iz++){
+  const k=(ix*(rows+1)+iz)*3;positions[k]=-HALF+ix*step;positions[k+1]=seaY;positions[k+2]=-HALF+iz*step;
+ }
+ const indices=new Uint32Array(tail*6);let p=0;
  for(let ix=0;ix<cols;ix++)for(let iz=0;iz<rows;iz++){
   if(!wet[ix*rows+iz])continue;
-  const x=-HALF+ix*step,z=-HALF+iz*step,x1=Math.min(HALF,x+step),z1=Math.min(HALF,z+step);
-  positions.push(x,seaY,z,x1,seaY,z,x1,seaY,z1,x,seaY,z,x1,seaY,z1,x,seaY,z1);
+  const a=ix*(rows+1)+iz,b=(ix+1)*(rows+1)+iz,c=b+1,d=a+1;
+  indices[p++]=a;indices[p++]=b;indices[p++]=c;indices[p++]=a;indices[p++]=c;indices[p++]=d;
  }
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3));geo.setIndex(new THREE.BufferAttribute(indices.slice(0,p),1));geo.computeVertexNormals();
  const mesh=new THREE.Mesh(geo,createWaterMaterial(0x347f91,.2));mesh.userData.isWater=true;mesh.name='Ocean and connected coastal floodplain';mesh.renderOrder=2;ground.add(mesh);
- console.info('Ocean lowland flood fill:',{seaLevelMeters,wetCells:tail,grid:cols+'x'+rows});
+ console.info('Ocean lowland flood fill:',{seaLevelMeters,wetCells:tail,grid:cols+'x'+rows,waterTriangles:p/3});
 }
 async function makeRivers(){
  const source="https://3dhp.nationalmap.gov/arcgis/rest/services/usgs_3dhp_all/FeatureServer/50/query",fullWest=-78.56,fullEast=-77.52,fullSouth=33.81,fullNorth=34.67,west=fullWest+(fullEast-fullWest)*.07,east=fullEast-(fullEast-fullWest)/3+(fullEast-fullWest)*.07,south=fullSouth-(fullNorth-fullSouth)*.07,north=fullSouth+(fullNorth-fullSouth)*2/3-(fullNorth-fullSouth)*.07,centerLon=(west+east)/2,centerLat=(south+north)/2,scaleX=WORLD/((east-west)*111.32*Math.cos(centerLat*Math.PI/180)),scaleZ=WORLD/((north-south)*111.32),toWorld=([lon,lat])=>[-(lon-centerLon)*scaleX,(lat-centerLat)*scaleZ],bounds=JSON.stringify({xmin:west,ymin:south,xmax:east,ymax:north,spatialReference:{wkid:4326}}),riverMat=createWaterMaterial(0x347f91,.18),network=new THREE.Group();network.name="USGS 3DHP flowlines";network.userData.isWater=true;network.name="USGS 3DHP flowlines";ground.add(network);
