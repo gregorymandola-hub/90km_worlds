@@ -80,10 +80,10 @@ function terrainAt(x,z){
  // Lightly blend the median with the interpolated source surface, then use a
  // much gentler vertical exaggeration for the very flat Cape Fear coastal plain.
  const softened=median*.45+Math.min(raw,median*1.8)*.55;
- return Math.max(0,(softened-elevationBaselineMeters)*.001485*20.0);
+ return Math.max(0,(softened-elevationBaselineMeters)*.001485*5.0);
 }
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
-function biomeColor(x,z,h){if(h<=.001)return new THREE.Color(0x477f91);const meters=h/(.001485*20.0);const m=moistureAt(x,z);const beach=new THREE.Color(0xb9ad88),grass=new THREE.Color(0x78966a),wet=new THREE.Color(0x668766),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x899b68);let color=grass.clone();color.lerp(wet,smooth(.48,.72,m)*.42);color.lerp(pine,smooth(.58,.82,m)*.48);color.lerp(upland,smooth(8,22,meters)*.32);if(meters<.55)color.lerp(beach,1-smooth(.12,.55,meters));return color}
+function biomeColor(x,z,h){if(h<=.001)return new THREE.Color(0x477f91);const meters=h/(.001485*5.0);const m=moistureAt(x,z);const beach=new THREE.Color(0xb9ad88),grass=new THREE.Color(0x78966a),wet=new THREE.Color(0x668766),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x899b68);let color=grass.clone();color.lerp(wet,smooth(.48,.72,m)*.42);color.lerp(pine,smooth(.58,.82,m)*.48);color.lerp(upland,smooth(8,22,meters)*.32);if(meters<.55)color.lerp(beach,1-smooth(.12,.55,meters));return color}
 function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometry?.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
 async function loadHydrography(){
  const width=4096,height=4096,fullWest=-78.56,fullEast=-77.52,fullSouth=33.81,fullNorth=34.67,west=fullWest+(fullEast-fullWest)*.07,east=fullEast-(fullEast-fullWest)/3+(fullEast-fullWest)*.07,centerLon=(west+east)/2,centerLat=(fullSouth+fullNorth)/2,south=fullSouth-(fullNorth-fullSouth)*.07,north=fullSouth+(fullNorth-fullSouth)*2/3-(fullNorth-fullSouth)*.07;
