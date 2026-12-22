@@ -82,6 +82,15 @@ function terrainAt(x,z){
  const softened=median*.75+Math.min(raw,median*1.5)*.25;
  return Math.max(0,(softened-elevationBaselineMeters)*.001485*5.0);
 }
+function fastTerrainAt(x,z){
+ // Sample the already-smoothed render height grid with bilinear interpolation.
+ // Vegetation and water need the visible surface height, not a fresh 5x5 DEM median.
+ if(!heightData||heightData.length!==(SEG+1)*(SEG+1))return terrainAt(x,z);
+ const gx=clamp((x+HALF)/WORLD*SEG,0,SEG),gz=clamp((z+HALF)/WORLD*SEG,0,SEG);
+ const x0=Math.floor(gx),z0=Math.floor(gz),x1=Math.min(SEG,x0+1),z1=Math.min(SEG,z0+1),fx=gx-x0,fz=gz-z0;
+ const a=heightData[z0*(SEG+1)+x0],b=heightData[z0*(SEG+1)+x1],c=heightData[z1*(SEG+1)+x0],d=heightData[z1*(SEG+1)+x1];
+ return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
+}
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
 function biomeColor(x,z,h){
   if(h<=.001)return new THREE.Color(0x477f91);
@@ -148,7 +157,7 @@ function makeVegetation(){
   const gx=-HALF+(ix+.5)*cell,gz=-HALF+(iz+.5)*cell;
   const x=gx+(hash(ix*7.1,iz*3.7)-.5)*cell*.9;
   const z=gz+(hash(ix*2.9,iz*8.3)-.5)*cell*.9;
-  const h=terrainAt(x,z);
+  const h=fastTerrainAt(x,z);
   // Only water, tidal flats and exposed beach are excluded. No arbitrary
   // elevation ceiling: inland uplands remain forestable.
   if(h<.0018)continue;
@@ -160,7 +169,7 @@ function makeVegetation(){
   for(let k=0;k<count&&nt<TREE_CAP;k++){
    const tx=x+(hash(ix*17+k*3.1,iz*29+k*7.7)-.5)*cell*1.3;
    const tz=z+(hash(ix*23+k*5.3,iz*41+k*2.9)-.5)*cell*1.3;
-   const th=terrainAt(tx,tz);
+   const th=fastTerrainAt(tx,tz);
    if(th<.0018)continue;
    const pine=hash(ix*19+k,iz*23)<(.56+f*.18);
    const treeH=(pine?.014:.013)+hash(ix*5.3+k,iz*9.1)*.016;
@@ -238,7 +247,7 @@ function makeWater(){
  let head=0,tail=0;
  for(let ix=0;ix<cols;ix++)for(let iz=0;iz<rows;iz++){
   const id=ix*rows+iz,x=-HALF+(ix+.5)*step,z=-HALF+(iz+.5)*step;
-  const h=terrainAt(x,z);heights[id]=h;
+  const h=fastTerrainAt(x,z);heights[id]=h;
   if(h<=.001){wet[id]=1;queue[tail++]=id}
  }
  // Every low cell touching the map boundary is a valid ocean entry point.
@@ -333,7 +342,7 @@ async function makeRivers(){
      const leftWidth=maxHalfWidth,rightWidth=maxHalfWidth;
      const lx=p[0]+nx*leftWidth,lz=p[1]+nz*leftWidth,rx=p[0]-nx*rightWidth,rz=p[1]-nz*rightWidth;
      const waterY=.001;
-     verts.push(lx,terrainAt(lx,lz)+.008,lz,rx,terrainAt(rx,rz)+.008,rz);
+     verts.push(lx,fastTerrainAt(lx,lz)+.008,lz,rx,fastTerrainAt(rx,rz)+.008,rz);
      if(i<run.length-1){const k=i*2;faces.push(k,k+1,k+2,k+1,k+3,k+2)}
     }
     const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));g.setIndex(faces);g.computeVertexNormals();
