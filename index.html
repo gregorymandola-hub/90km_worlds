@@ -122,10 +122,12 @@ async function loadHydrography(){
  }catch(err){hydroMask=null;console.error("USGS filled hydrography load failed",err);toast("USGS water data unavailable: "+(err.message||"network error"))}
 }
 function makeVegetation(){
- // Real tree geometry only: no flat canopy circles or distant green discs.
- const trunkGeo=new THREE.CylinderGeometry(.00055,.00085,1,5),pineGeo=new THREE.ConeGeometry(1,1,7),canopyGeo=new THREE.IcosahedronGeometry(1,1),shrubGeo=new THREE.IcosahedronGeometry(1,0);
+ // Richer coastal plain vegetation: varied native-looking canopy silhouettes,
+ // denser pine/broadleaf stands, and understory shrubs across the smaller 60 km map.
+ const TREE_CAP=65000,SHRUB_CAP=18000;
+ const trunkGeo=new THREE.CylinderGeometry(.00065,.001,1,6),pineGeo=new THREE.ConeGeometry(1,1,8),canopyGeo=new THREE.IcosahedronGeometry(1,2),shrubGeo=new THREE.IcosahedronGeometry(1,1);
  const trunkMat=new THREE.MeshStandardMaterial({color:0x594532,roughness:1}),pineMat=new THREE.MeshStandardMaterial({color:0x365b3d,roughness:1}),leafMat=new THREE.MeshStandardMaterial({color:0x4c7547,roughness:1}),shrubMat=new THREE.MeshStandardMaterial({color:0x587b48,roughness:1});
- const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,45000),pines=new THREE.InstancedMesh(pineGeo,pineMat,45000),canopies=new THREE.InstancedMesh(canopyGeo,leafMat,45000),shrubs=new THREE.InstancedMesh(shrubGeo,shrubMat,12000);
+ const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,TREE_CAP),pines=new THREE.InstancedMesh(pineGeo,pineMat,TREE_CAP),canopies=new THREE.InstancedMesh(canopyGeo,leafMat,TREE_CAP),shrubs=new THREE.InstancedMesh(shrubGeo,shrubMat,SHRUB_CAP);
  const dummy=new THREE.Object3D();let nt=0,np=0,nc=0,ns=0;
  const forest=(x,z)=>{
   const broad=fbm(x*.075+13,z*.075-7),patch=noise(x*.22+41,z*.22+19),detail=noise(x*.72-8,z*.72+27);
@@ -134,20 +136,20 @@ function makeVegetation(){
  };
  // Sample the full inland region. Low, exposed coastal/barrier-island ground is
  // intentionally excluded; the western half receives a much denser forest.
- const cells=260,cell=WORLD/cells;
- for(let ix=0;ix<cells&&nt<45000;ix++)for(let iz=0;iz<cells&&nt<45000;iz++){
+ const cells=340,cell=WORLD/cells;
+ for(let ix=0;ix<cells&&nt<TREE_CAP;ix++)for(let iz=0;iz<cells&&nt<TREE_CAP;iz++){
   const gx=-HALF+(ix+.5)*cell,gz=-HALF+(iz+.5)*cell;
   const x=gx+(hash(ix*7.1,iz*3.7)-.5)*cell*.8,z=gz+(hash(ix*2.9,iz*8.3)-.5)*cell*.8;
   const f=forest(x,z),west=x>0.5;
-  const threshold=west?.30:.45;
-  if(f<threshold||hash(ix*11.3,iz*13.7)>(west?.95:.78))continue;
+  const threshold=west?.27:.40;
+  if(f<threshold||hash(ix*11.3,iz*13.7)>(west?.97:.84))continue;
   const clearing=noise(x*1.35+91,z*1.35-37);
   if(clearing<(west?.07:.16))continue;
   const h=terrainAt(x,z);
   // Keep trees off beaches, tidal flats, and the narrow barrier islands.
   if(h<.0018||h>.055)continue;
-  const count=(west?2:1)+(f>(west?.54:.64)?1:0)+(west&&f>.73&&hash(ix*53,iz*17)>.45?1:0);
-  for(let k=0;k<count&&nt<45000;k++){
+  const count=(west?2:1)+(f>(west?.52:.61)?1:0)+(west&&f>.70&&hash(ix*53,iz*17)>.38?1:0);
+  for(let k=0;k<count&&nt<TREE_CAP;k++){
    const tx=x+(hash(ix*17+k*3.1,iz*29+k*7.7)-.5)*cell*.82,tz=z+(hash(ix*23+k*5.3,iz*41+k*2.9)-.5)*cell*.82;
    const th=terrainAt(tx,tz);if(th<.0018||th>.055)continue;
    const pine=moistureAt(tx,tz)<.48||hash(ix*19+k,iz*23)>.62;
@@ -156,7 +158,7 @@ function makeVegetation(){
    if(pine){dummy.position.set(tx,th+treeH*.76,tz);dummy.scale.set(rad,treeH*.72,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();pines.setMatrixAt(np++,dummy.matrix)}
    else{dummy.position.set(tx,th+treeH*.72,tz);dummy.scale.set(rad,treeH*.46,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();canopies.setMatrixAt(nc++,dummy.matrix)}
    nt++;
-   if(ns<12000&&hash(ix*31.7+k,iz*41.9)<.09){const sh=treeH*(.2+hash(ix*2+k,iz*3)*.12);dummy.position.set(tx+.025,th+sh*.45,tz-.02);dummy.scale.set(sh,sh*.7,sh);dummy.rotation.set(0,rot,0);dummy.updateMatrix();shrubs.setMatrixAt(ns++,dummy.matrix)}
+   if(ns<SHRUB_CAP&&hash(ix*31.7+k,iz*41.9)<.14){const sh=treeH*(.2+hash(ix*2+k,iz*3)*.12);dummy.position.set(tx+.025,th+sh*.45,tz-.02);dummy.scale.set(sh,sh*.7,sh);dummy.rotation.set(0,rot,0);dummy.updateMatrix();shrubs.setMatrixAt(ns++,dummy.matrix)}
   }
  }
  for(const [mesh,count] of [[trunks,nt],[pines,np],[canopies,nc],[shrubs,ns]]){mesh.count=count;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();ground.add(mesh)}
