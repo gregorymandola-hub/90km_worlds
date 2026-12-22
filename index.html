@@ -33,7 +33,7 @@
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
-const WORLD=60,HALF=WORLD/2,SEG=720;
+const WORLD=60,HALF=WORLD/2,SEG=900;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb3bf);scene.fog=new THREE.Fog(0x9bb3bf,72,145);
 const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.005,500);camera.position.set(50,55,62);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','World map. Click to focus, then use WASD to move.');renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;document.body.appendChild(renderer.domElement);
@@ -70,7 +70,7 @@ function terrainAt(x,z){
  const cx=Math.round(u),cz=Math.round(v),near=[];
  // Median-filter the local DEM samples first. This removes isolated bad elevation
  // cells that appear as needle-like spikes, without flattening broad landforms.
- for(let oy=-2;oy<=2;oy++)for(let ox=-2;ox<=2;ox++){
+ for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
   const sx=clamp(cx+ox,0,w-1),sz=clamp(cz+oy,0,h-1),sample=elevationPixels[sz*w+sx];
   if(Number.isFinite(sample)&&sample>elevationBaselineMeters)near.push(sample);
  }
@@ -79,11 +79,11 @@ function terrainAt(x,z){
  const median=near[Math.floor(near.length/2)];
  // Lightly blend the median with the interpolated source surface, then use a
  // much gentler vertical exaggeration for the very flat Cape Fear coastal plain.
- const softened=median*.7+Math.min(raw,median*1.8)*.3;
- return Math.max(0,(softened-elevationBaselineMeters)*.001485*2.0);
+ const softened=median*.45+Math.min(raw,median*1.8)*.55;
+ return Math.max(0,(softened-elevationBaselineMeters)*.001485*20.0);
 }
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
-function biomeColor(x,z,h){if(h<=.001)return new THREE.Color(0x477f91);const meters=h/(.001485*2.0);const m=moistureAt(x,z);const beach=new THREE.Color(0xb9ad88),grass=new THREE.Color(0x78966a),wet=new THREE.Color(0x668766),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x899b68);let color=grass.clone();color.lerp(wet,smooth(.48,.72,m)*.42);color.lerp(pine,smooth(.58,.82,m)*.48);color.lerp(upland,smooth(8,22,meters)*.32);if(meters<.55)color.lerp(beach,1-smooth(.12,.55,meters));return color}
+function biomeColor(x,z,h){if(h<=.001)return new THREE.Color(0x477f91);const meters=h/(.001485*20.0);const m=moistureAt(x,z);const beach=new THREE.Color(0xb9ad88),grass=new THREE.Color(0x78966a),wet=new THREE.Color(0x668766),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x899b68);let color=grass.clone();color.lerp(wet,smooth(.48,.72,m)*.42);color.lerp(pine,smooth(.58,.82,m)*.48);color.lerp(upland,smooth(8,22,meters)*.32);if(meters<.55)color.lerp(beach,1-smooth(.12,.55,meters));return color}
 function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometry?.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
 async function loadHydrography(){
  const width=4096,height=4096,fullWest=-78.56,fullEast=-77.52,fullSouth=33.81,fullNorth=34.67,west=fullWest+(fullEast-fullWest)*.07,east=fullEast-(fullEast-fullWest)/3+(fullEast-fullWest)*.07,centerLon=(west+east)/2,centerLat=(fullSouth+fullNorth)/2,south=fullSouth-(fullNorth-fullSouth)*.07,north=fullSouth+(fullNorth-fullSouth)*2/3-(fullNorth-fullSouth)*.07;
