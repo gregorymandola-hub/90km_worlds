@@ -122,10 +122,10 @@ async function loadHydrography(){
  }catch(err){hydroMask=null;console.error("USGS filled hydrography load failed",err);toast("USGS water data unavailable: "+(err.message||"network error"))}
 }
 function makeVegetation(){
- // Broad, dense inland forests. The coast gets a narrow, sparse transition
- // rather than receiving the majority of the tree population.
- const TREE_CAP=180000,SHRUB_CAP=65000;
- const trunkGeo=new THREE.CylinderGeometry(.0008,.00125,1,7);
+ // North Carolina coastal-plain forests extend across inland uplands, not just
+ // wet ground. Water proximity is deliberately NOT used as a tree-placement rule.
+ const TREE_CAP=260000,SHRUB_CAP=85000;
+ const trunkGeo=new THREE.CylinderGeometry(.0009,.00135,1,7);
  const pineGeo=new THREE.ConeGeometry(1,1,9);
  const canopyGeo=new THREE.IcosahedronGeometry(1,2);
  const shrubGeo=new THREE.IcosahedronGeometry(1,1);
@@ -139,37 +139,32 @@ function makeVegetation(){
  const shrubs=new THREE.InstancedMesh(shrubGeo,shrubMat,SHRUB_CAP);
  const dummy=new THREE.Object3D();let nt=0,np=0,nc=0,ns=0;
  const forest=(x,z)=>{
-  const broad=fbm(x*.055+13,z*.055-7),patch=noise(x*.16+41,z*.16+19),detail=noise(x*.53-8,z*.53+27);
-  return clamp(broad*.43+patch*.31+detail*.12+moistureAt(x,z)*.14,0,1);
+  const broad=fbm(x*.045+13,z*.045-7),patch=noise(x*.13+41,z*.13+19),detail=noise(x*.48-8,z*.48+27);
+  // Broad pine-forest matrix with irregular hardwood patches and occasional openings.
+  return clamp(broad*.48+patch*.34+detail*.18,0,1);
  };
- // A 440 x 440 sampling lattice spreads trees over the whole inland plain.
- // Iterating north-to-south avoids filling one side first if the cap is reached.
- const cells=440,cell=WORLD/cells;
+ const cells=500,cell=WORLD/cells;
  for(let iz=0;iz<cells&&nt<TREE_CAP;iz++)for(let ix=0;ix<cells&&nt<TREE_CAP;ix++){
   const gx=-HALF+(ix+.5)*cell,gz=-HALF+(iz+.5)*cell;
   const x=gx+(hash(ix*7.1,iz*3.7)-.5)*cell*.9;
   const z=gz+(hash(ix*2.9,iz*8.3)-.5)*cell*.9;
   const h=terrainAt(x,z);
-  if(h<.0018||h>.055)continue;
-  // The coast is along the northern edge; keep a light fringe there and
-  // build the thickest woodland several kilometres inland.
-  const inland=coastZ(x)-z;
-  if(inland<1.8)continue;
-  const coastFactor=smooth(2.0,8.0,inland);
+  // Only water, tidal flats and exposed beach are excluded. No arbitrary
+  // elevation ceiling: inland uplands remain forestable.
+  if(h<.0018)continue;
   const f=forest(x,z);
-  const density=coastFactor*(.42+f*.95);
-  if(hash(ix*11.3,iz*13.7)>density)continue;
-  const clearing=noise(x*.92+91,z*.92-37);
-  if(clearing<.045+(1-coastFactor)*.22)continue;
-  const count=2+(f>.43?1:0)+(f>.66&&hash(ix*53,iz*17)>.25?1:0);
+  const clearing=noise(x*.72+91,z*.72-37);
+  const density=.68+f*.29;
+  if(hash(ix*11.3,iz*13.7)>density||clearing<.055)continue;
+  const count=2+(f>.35?1:0)+(f>.58?1:0)+(f>.76&&hash(ix*53,iz*17)>.35?1:0);
   for(let k=0;k<count&&nt<TREE_CAP;k++){
-   const tx=x+(hash(ix*17+k*3.1,iz*29+k*7.7)-.5)*cell*1.35;
-   const tz=z+(hash(ix*23+k*5.3,iz*41+k*2.9)-.5)*cell*1.35;
-   const th=terrainAt(tx,tz),localInland=coastZ(tx)-tz;
-   if(th<.0018||th>.055||localInland<1.6)continue;
-   const pine=moistureAt(tx,tz)<.49||hash(ix*19+k,iz*23)>.58;
-   const treeH=(pine?.012:.011)+hash(ix*5.3+k,iz*9.1)*.016;
-   const rad=treeH*(pine?.32:.43),rot=hash(ix*17+k,iz*29)*Math.PI*2;
+   const tx=x+(hash(ix*17+k*3.1,iz*29+k*7.7)-.5)*cell*1.3;
+   const tz=z+(hash(ix*23+k*5.3,iz*41+k*2.9)-.5)*cell*1.3;
+   const th=terrainAt(tx,tz);
+   if(th<.0018)continue;
+   const pine=hash(ix*19+k,iz*23)<(.56+f*.18);
+   const treeH=(pine?.014:.013)+hash(ix*5.3+k,iz*9.1)*.016;
+   const rad=treeH*(pine?.37:.49),rot=hash(ix*17+k,iz*29)*Math.PI*2;
    dummy.position.set(tx,th+treeH*.38,tz);
    dummy.rotation.set(0,rot,0);
    dummy.scale.set(treeH*.085,treeH*.78,treeH*.085);
@@ -180,12 +175,12 @@ function makeVegetation(){
     dummy.rotation.set(0,rot,0);dummy.updateMatrix();pines.setMatrixAt(np++,dummy.matrix);
    }else{
     dummy.position.set(tx,th+treeH*.72,tz);
-    dummy.scale.set(rad,treeH*.52,rad);
+    dummy.scale.set(rad,treeH*.55,rad);
     dummy.rotation.set(0,rot,0);dummy.updateMatrix();canopies.setMatrixAt(nc++,dummy.matrix);
    }
    nt++;
-   if(ns<SHRUB_CAP&&hash(ix*31.7+k,iz*41.9)<.24){
-    const sh=treeH*(.22+hash(ix*2+k,iz*3)*.16);
+   if(ns<SHRUB_CAP&&hash(ix*31.7+k,iz*41.9)<.27){
+    const sh=treeH*(.22+hash(ix*2+k,iz*3)*.17);
     dummy.position.set(tx+.025,th+sh*.45,tz-.02);
     dummy.scale.set(sh,sh*.72,sh);dummy.rotation.set(0,rot,0);
     dummy.updateMatrix();shrubs.setMatrixAt(ns++,dummy.matrix);
