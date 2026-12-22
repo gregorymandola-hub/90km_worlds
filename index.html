@@ -40,6 +40,9 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.domElement.tab
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=.08;controls.maxDistance=130;
 scene.add(new THREE.HemisphereLight(0xe8f1e9,0x68705b,1.45));const sun=new THREE.DirectionalLight(0xfff1d6,2.0);sun.position.set(-45,85,35);scene.add(sun);
 const ground=new THREE.Group();scene.add(ground);const city=new THREE.Group();scene.add(city);const overlay=new THREE.Group();scene.add(overlay);let hoverBoundary=null,hoverPickMesh=null,hoverRaycaster=new THREE.Raycaster(),lastHoverUpdate=0,pendingHoverEvent=null,hoverFrameQueued=false;
+const hoverName=document.createElement("div");
+hoverName.style.cssText="position:fixed;z-index:7;display:none;pointer-events:none;color:rgba(255,255,255,.92);font:600 13px system-ui,sans-serif;letter-spacing:.16em;text-shadow:0 2px 7px rgba(0,0,0,.75);white-space:nowrap;transform:translate(14px,14px);";
+document.body.appendChild(hoverName);
 const WORLD_SEED=731942;let riverGuide=[];let streetSegments=[];let heightData=null,elevationPixels=null,hydroMask=null,elevationBaselineMeters=0,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,housingCapacity=0,pendingConstruction=0,food=0,foodCapacity=0,farmBuildTimer=0,shops=[],farms=[],townStructures=[],constructionSites=[],people=[],buildings=[],roads=[],docks=[],citizenMinds=[],mindCursor=0,plannerTimer=0,lastTick=0,architectureCulture=null;const keys=new Set();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
@@ -236,9 +239,11 @@ function updateHover(ev){
   const mouse=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
   hoverRaycaster.setFromCamera(mouse,camera);
   const hit=hoverRaycaster.intersectObject(hoverPickMesh,false)[0];
-  if(!hit){hoverBoundary.visible=false;renderer.domElement.style.cursor="default";return}
+  if(!hit){hoverBoundary.visible=false;hoverName.style.display="none";renderer.domElement.style.cursor="default";return}
   const p=hit.point,water=terrainAt(p.x,p.z)<=.001||isHydroPixel(p.x,p.z);
   hoverBoundary.visible=true;renderer.domElement.style.cursor=water?"pointer":"crosshair";
+  hoverName.textContent=water?"CAPE FEAR RIVER BASIN":"LOWER CAPE FEAR";
+  hoverName.style.left=e.clientX+"px";hoverName.style.top=e.clientY+"px";hoverName.style.display="block";
  });
 }
 renderer.domElement.addEventListener("pointermove",updateHover,{passive:true});
