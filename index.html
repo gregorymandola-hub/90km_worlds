@@ -966,20 +966,26 @@ function createIndependentSettlement(x,z,index){
  const label=document.createElement('div');label.className='settlement-label';label.textContent=name;
  label.style.cssText='position:fixed;z-index:2;pointer-events:none;padding:4px 8px;border:1px solid #718574;border-radius:6px;background:#101b1bdc;color:#edf3ee;font:600 11px system-ui;white-space:nowrap;display:none';
  document.body.appendChild(label);
- const record={id:index,name,x,z,group,label,population:18+Math.floor(hash(index,seed)*14),level:'Hamlet',founded:day,wealth:8+Math.floor(hash(index+9,seed)*12),culture:['Riverfolk','Coastal','Woodland','Highland'][index%4],nextDecision:day+90+index*30,materials:{wall,roof,stone},buildings:[{x:0,z:0},{x:-.13,z:-.08},{x:.13,z:-.08},{x:-.14,z:.1},{x:.14,z:.1},{x:0,z:.19}],housing:45,farms:0,food:20,market:false,workshop:false};
+ const record={id:index,name,x,z,group,label,population:18+Math.floor(hash(index,seed)*14),level:'Hamlet',founded:day,wealth:10+Math.floor(hash(index+9,seed)*12),culture:['Riverfolk','Coastal','Woodland','Highland'][index%4],nextDecision:day+55+index*20,materials:{wall,roof,stone},buildings:[{x:0,z:0},{x:-.13,z:-.08},{x:.13,z:-.08},{x:-.14,z:.1},{x:.14,z:.1},{x:0,z:.19}],housing:54,farms:2,food:42,market:false,workshop:false,planning:{districts:['civic','residential','productive'],streetPattern:['organic','grid','radial','linear'][index%4],growthRadius:.55,knowledge:['terrain adaptation','street connectivity','mixed land use','food security','water access']}};
  autonomousSettlements.push(record);return record;
 }
 function independentBuildSite(town,slot){
- const golden=2.399963229728653;
- for(let i=0;i<150;i++){
-  const a=(slot*17+i)*golden,r=.24+Math.sqrt(slot*150+i)*.105;
+ const golden=2.399963229728653,pattern=town.planning?.streetPattern||'organic';
+ const baseAngle=pattern==='grid'?Math.PI/4:pattern==='linear'?Math.PI/2:pattern==='radial'?slot*.72:slot*golden;
+ const radiusLimit=Math.min(5.2,(town.planning?.growthRadius||.55)+Math.sqrt(slot+1)*.16);
+ let best=null,bestScore=-Infinity;
+ for(let i=0;i<180;i++){
+  const a=baseAngle+(i%3-1)*.24+(Math.floor(i/3))*golden*.17;
+  const r=.24+Math.sqrt(slot*180+i)*.075;
   const ox=Math.cos(a)*r,oz=Math.sin(a)*r,x=town.x+ox,z=town.z+oz;
-  if(!isBuildableLand(x,z)||terrainAt(x,z)<.003)continue;
-  if(Math.hypot(x-town.x,z-town.z)>3.4)continue;
-  if(town.buildings.some(b=>Math.hypot(b.x-ox,b.z-oz)<.17))continue;
-  return {x,z,ox,oz};
+  if(!isBuildableLand(x,z)||terrainAt(x,z)<.003||Math.hypot(ox,oz)>radiusLimit)continue;
+  if(town.buildings.some(b=>Math.hypot(b.x-ox,b.z-oz)<.115))continue;
+  const slope=Math.max(Math.abs(terrainAt(x+.025,z)-terrainAt(x-.025,z)),Math.abs(terrainAt(x,z+.025)-terrainAt(x,z-.025)));
+  const water=distanceToWater(x,z),road=town.buildings.length?Math.min(...town.buildings.map(b=>Math.hypot(b.x-ox,b.z-oz))):r;
+  const use=slot%6,score=(1-clamp(slope/.035,0,1))*.42+(1-clamp(water/.6,0,1))*.18+(1-clamp(road/.5,0,1))*.22+(1-clamp(Math.abs(r-1.15)/3,0,1))*.18+(hash(slot+i,town.id)*.025);
+  if(score>bestScore){bestScore=score;best={x,z,ox,oz}}
  }
- return null;
+ return bestScore>.25?best:null;
 }
 function independentRoad(town,ox,oz){
  const from={x:0,z:0},dx=ox,dz=oz,len=Math.hypot(dx,dz),steps=Math.max(4,Math.ceil(len/.045)),vertices=[],indices=[],nx=-dz/(len||1),nz=dx/(len||1),width=.014;
@@ -1048,25 +1054,39 @@ function updateSettlementRelations(){
 }
 function simulateOtherSettlements(dt){
  if(!settlement)return;
- if(day>=nextSettlementDay&&autonomousSettlements.length<4){
+ // New communities emerge from demographic and economic pressure, not a fixed founding timer.
+ const year=1500+Math.floor((day-1)/365);
+ const eligibleFounder=population>=110&&food>Math.max(35,population*.12)&&autonomousSettlements.length<4;
+ const foundingCooldown=autonomousSettlements.length===0?365*12:365*(9+autonomousSettlements.length*2);
+ if(eligibleFounder&&day>=nextSettlementDay&&year>=1512){
   const site=findIndependentSite(autonomousSettlements.length);
-  if(site){const town=createIndependentSettlement(site.x,site.z,autonomousSettlements.length);recordWorldEvent(town.name+' founded an independent settlement.');updateSettlementRelations();}
-  nextSettlementDay=day+260+autonomousSettlements.length*110;
+  if(site){
+   const town=createIndependentSettlement(site.x,site.z,autonomousSettlements.length);
+   recordWorldEvent('Settlers from '+settlement.name+' established '+town.name+' on suitable new land.');
+   updateSettlementRelations();
+   nextSettlementDay=day+foundingCooldown;
+  }else nextSettlementDay=day+365*3;
  }
  for(const town of autonomousSettlements){
   const foodRatio=Math.min(1,town.food/Math.max(1,town.population*.12));
-  town.food=Math.max(0,Math.min(80,town.food+town.farms*.018*dt-town.population*.00011*dt));
-  const growth=town.population*(foodRatio>.65&&town.population<town.housing?.000018:.000002)*dt;
-  town.population=Math.max(10,Math.min(town.housing,town.population+growth));
-  town.wealth=Math.max(0,town.wealth+dt*(town.market?.0012:.00035));
+  town.food=Math.max(0,Math.min(100,town.food+town.farms*.045*dt-town.population*.00010*dt));
+  const growthRate=foodRatio>.7?.000035:foodRatio>.35?.000012:.000001;
+  town.population=Math.max(10,Math.min(town.housing,town.population+town.population*growthRate*dt));
+  town.wealth=Math.max(0,town.wealth+dt*(town.market?.0018:town.workshop?.0011:.00045));
   town.level=town.population>=500?'Town':town.population>=120?'Village':'Hamlet';
   if(day>=town.nextDecision){
-   town.nextDecision=day+85+hash(town.id,Math.floor(day))*85;
-   if(town.population>=town.housing*.78||town.wealth>12){
-    if(expandIndependentSettlement(town))recordWorldEvent(town.name+' planned and built a new '+(town.housing>town.population?'home':'community building')+'.');
-   }else if(town.wealth>3&&hash(town.id+Math.floor(day),seed)>.5){
-    town.wealth+=2;recordWorldEvent(town.name+' strengthened its local economy.');
-   }else if(foodRatio<.2){town.population=Math.max(10,town.population*.985);recordWorldEvent(town.name+' endured a food shortage.');}
+   town.nextDecision=day+65+hash(town.id,Math.floor(day/30))*55;
+   const housingPressure=town.population>=town.housing*.68;
+   const needsFood=foodRatio<.55;
+   const needsMarket=!town.market&&town.population>=45;
+   const needsWorkshop=!town.workshop&&town.population>=85;
+   const canInvest=town.wealth>5;
+   if((needsFood||needsMarket||needsWorkshop||housingPressure||canInvest)&&expandIndependentSettlement(town)){
+    recordWorldEvent(town.name+' expanded its '+(needsFood?'farmland and food supply':needsMarket?'market district':needsWorkshop?'craft district':'neighborhood')+'.');
+   }else if(foodRatio<.18){
+    town.population=Math.max(10,town.population*.99);
+    recordWorldEvent(town.name+' faced a food shortage and slowed its growth.');
+   }
   }
  }
  if(settlementRelations.length&&Math.floor(day/365)!==Math.floor((day-dt)/365))updateSettlementRelations();
