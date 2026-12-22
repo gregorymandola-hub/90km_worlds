@@ -185,11 +185,11 @@ async function makeRivers(){
   const name=String(props.gnisidlabel||props.GNISIDLABEL||"").trim();
   const length=Number(props.lengthkm??props.LENGTHKM??0),order=Number(props.streamorder??props.STREAMORDER??1);
   // Retain the mapped connected stream network, including tributaries and smaller channels.
-  if(length<.08)continue;
+  if(length>0&&length<.015)continue;
   // Scale channel width by mapped stream order and feature length.
-  const maxHalfWidth=clamp(.10+Math.max(0,order-1)*.11+Math.sqrt(Math.max(length,.02))*.018,.12,.90);
+  const maxHalfWidth=clamp(.16+Math.max(0,order-1)*.16+Math.sqrt(Math.max(length,.02))*.025,.18,1.35);
   for(const path of paths){
-   riverCtx.lineWidth=clamp(.12+Math.max(0,order-1)*.11+Math.sqrt(Math.max(length,.02))*.018,.14,1.0)*4096/WORLD;riverCtx.beginPath();
+   riverCtx.lineWidth=clamp(.32+Math.max(0,order-1)*.32+Math.sqrt(Math.max(length,.02))*.05,.36,2.7)*4096/WORLD;riverCtx.beginPath();
    if(!path||path.length<2)continue;
    const rawPts=path.map(toWorld).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));
    const rasterPts=rawPts.map(p=>[(1-(p[0]+HALF)/WORLD)*4095,(1-(p[1]+HALF)/WORLD)*4095]);if(rasterPts.length>1){riverCtx.moveTo(rasterPts[0][0],rasterPts[0][1]);for(let q=1;q<rasterPts.length;q++)riverCtx.lineTo(rasterPts[q][0],rasterPts[q][1]);riverCtx.stroke();}
