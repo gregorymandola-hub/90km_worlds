@@ -195,7 +195,7 @@ async function makeRivers(){
     const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));g.setIndex(faces);g.computeVertexNormals();
     const mesh=new THREE.Mesh(g,riverMat);mesh.userData.riverName=name;network.add(mesh);rendered++;run=[];
    };
-   for(const p of pts){if(terrainAt(p[0],p[1])>.03)run.push(p);else drawRun()}
+   for(const p of pts){if(terrainAt(p[0],p[1])>.001)run.push(p);else drawRun()}
    drawRun();
   }
  }
