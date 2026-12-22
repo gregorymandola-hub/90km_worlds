@@ -176,7 +176,7 @@ function makeWater(){
  // hydraulically connected to existing ocean. This is a sea-level flood fill,
  // not a circular expansion around river centerlines.
  const step=.075,cols=Math.ceil(WORLD/step),rows=cols,count=cols*rows;
- const seaLevelMeters=1.5,seaY=seaLevelMeters*.001485*5.0;
+ const seaLevelMeters=4.0,seaY=seaLevelMeters*.001485*5.0;
  const heights=new Float32Array(count),wet=new Uint8Array(count),queue=new Uint32Array(count);
  let head=0,tail=0;
  for(let ix=0;ix<cols;ix++)for(let iz=0;iz<rows;iz++){
