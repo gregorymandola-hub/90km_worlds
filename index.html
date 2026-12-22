@@ -168,7 +168,7 @@ async function makeRivers(){
   if(!/cape fear river/i.test(name)||length<1)continue;
   // Estimate a channel-scale half-width from stream order and length; let the
   // surrounding DEM banks naturally clip the water surface where the valley rises.
-  const maxHalfWidth=clamp(.8+Math.sqrt(Math.max(length,.02))*.35+Math.max(0,order-1)*.65,1.5,8.0);
+  const maxHalfWidth=clamp(.18+Math.max(0,order-2)*.16+Math.sqrt(Math.max(length,.02))*.025,.22,1.15);
   for(const path of paths){
    if(!path||path.length<2)continue;
    const rawPts=path.map(toWorld).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]));
@@ -182,11 +182,9 @@ async function makeRivers(){
     const verts=[],faces=[];
     for(let i=0;i<run.length;i++){
      const p=run[i],prev=run[Math.max(0,i-1)],next=run[Math.min(run.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len;
-     const center=Math.max(.08,terrainAt(p[0],p[1]));
-     // Find the valley floor on both sides of the mapped channel. A single,
-     // level water surface fills the bed instead of climbing the sandy banks.
-     const findBank=(sign)=>{let width=.06;for(let d=.06;d<=maxHalfWidth;d+=.04){const h=terrainAt(p[0]+nx*d*sign,p[1]+nz*d*sign);if(h>center+.06){break}width=d}return width};
-     const leftWidth=findBank(1),rightWidth=findBank(-1);
+     // Use a stable channel width derived from stream order. DEM bank probing was
+     // collapsing the ribbon to a thin line in the very flat coastal plain.
+     const leftWidth=maxHalfWidth,rightWidth=maxHalfWidth;
      const lx=p[0]+nx*leftWidth,lz=p[1]+nz*leftWidth,rx=p[0]-nx*rightWidth,rz=p[1]-nz*rightWidth;
      const waterY=.001;
      verts.push(lx,waterY,lz,rx,waterY,rz);
@@ -195,7 +193,7 @@ async function makeRivers(){
     const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));g.setIndex(faces);g.computeVertexNormals();
     const mesh=new THREE.Mesh(g,riverMat);mesh.userData.riverName=name;network.add(mesh);rendered++;run=[];
    };
-   for(const p of pts){if(terrainAt(p[0],p[1])>.001)run.push(p);else drawRun()}
+   for(const p of pts)run.push(p);
    drawRun();
   }
  }
