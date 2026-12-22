@@ -692,10 +692,29 @@ function isMappedWater(x,z){
  return px>=0&&px<w&&pz>=0&&pz<h&&hydroMask[pz*w+px]===1;
 }
 function isBuildableLand(x,z){return x>-HALF+.15&&x<HALF-.15&&z>-HALF+.15&&z<HALF-.15&&terrainAt(x,z)>.001&&!isMappedWater(x,z)}
+// Shared civic education: every citizen knows the same complete city-building curriculum.
+const CITY_PLANNING_CURRICULUM=Object.freeze([
+ 'human-scale streets and walkability',
+ 'connected street networks and block structure',
+ 'mixed-use neighborhoods and proximity of daily needs',
+ 'public squares, civic centers and shared spaces',
+ 'housing variety, density and neighborhood transitions',
+ 'terrain-aware siting, slope and natural drainage',
+ 'rivers, coastlines, floodplains and water access',
+ 'food systems, farms and local resource security',
+ 'markets, trade routes and economic clustering',
+ 'ports, docks and waterfront access',
+ 'green space, tree cover and environmental health',
+ 'building orientation, climate and passive comfort',
+ 'infrastructure capacity and phased expansion',
+ 'historic character, local materials and architectural context',
+ 'neighborhood connectivity and equitable access',
+ 'long-term growth, adaptability and resilience'
+]);
 function createCitizenMind(id){
  const a=hash(id*1.71+seed,seed*1.13),b=hash(id*2.37+17,seed+31),c=hash(id*3.91+41,seed+73);
  const roles=['farmer','builder','merchant','craftsperson','fisher','laborer','scholar','caregiver','guard','trader'];
- return {id,age:18+Math.floor(a*42),personality:{openness:b,conscientiousness:c,extraversion:a,agreeableness:hash(id+91,seed),ambition:hash(id+131,seed),riskTolerance:hash(id+211,seed)},values:{family:hash(id+7,seed),wealth:hash(id+19,seed),community:hash(id+29,seed),faith:hash(id+37,seed),curiosity:hash(id+47,seed)},needs:{hunger:.15+b*.3,rest:.15+c*.3,social:.2+a*.3,safety:.1,belonging:.2,curiosity:.2+c*.5},job:roles[Math.floor(a*roles.length)],homeId:null,relationships:id>0?[Math.max(0,id-1),Math.max(0,id-2)]:[],memories:[],goal:'settle',goalTarget:null,nextDecision:day+1+a*4,wealth:2+Math.floor(c*8),happiness:.55,independence:1};
+ return {id,age:18+Math.floor(a*42),cityBuildingKnowledge:CITY_PLANNING_CURRICULUM,planningLiteracy:1,planningSpecialty:['street design','housing','water and drainage','public spaces','food and markets','architecture','ecology','infrastructure'][Math.floor(hash(id+307,seed)*8)],personality:{openness:b,conscientiousness:c,extraversion:a,agreeableness:hash(id+91,seed),ambition:hash(id+131,seed),riskTolerance:hash(id+211,seed)},values:{family:hash(id+7,seed),wealth:hash(id+19,seed),community:hash(id+29,seed),faith:hash(id+37,seed),curiosity:hash(id+47,seed)},needs:{hunger:.15+b*.3,rest:.15+c*.3,social:.2+a*.3,safety:.1,belonging:.2,curiosity:.2+c*.5},job:roles[Math.floor(a*roles.length)],homeId:null,relationships:id>0?[Math.max(0,id-1),Math.max(0,id-2)]:[],memories:[],goal:'settle',goalTarget:null,nextDecision:day+1+a*4,wealth:2+Math.floor(c*8),happiness:.55,independence:1};
 }
 function ensureCitizenMinds(){
  const target=Math.max(0,Math.floor(population));
@@ -710,7 +729,7 @@ function thinkForCitizens(dt){
  if(!citizenMinds.length)return;
  const batch=Math.min(420,citizenMinds.length),effectiveDt=dt*citizenMinds.length/batch;
  for(let n=0;n<batch;n++){
-  const mind=citizenMinds[mindCursor++%citizenMinds.length],p=mind.personality,v=mind.values,needs=mind.needs;
+  const mind=citizenMinds[mindCursor++%citizenMinds.length],p=mind.personality,v=mind.values,needs=mind.needs;mind.cityBuildingKnowledge=CITY_PLANNING_CURRICULUM;mind.planningLiteracy=1;
   needs.hunger=clamp(needs.hunger+effectiveDt*.00018,0,1);
   needs.rest=clamp(needs.rest+effectiveDt*.00012,0,1);
   needs.social=clamp(needs.social+effectiveDt*(.00008+p.extraversion*.00008),0,1);
@@ -939,7 +958,7 @@ function updateHUD(){
  if(settlement)document.getElementById('worldinfo').textContent='1500 AD · '+(autonomousSettlements.length+1)+' independent settlements · '+settlementRelations.length+' diplomatic relationships · '+Math.floor(population).toLocaleString()+' people in '+settlement.name+'.';
  if(settlement){
   document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;
-  document.getElementById('settlementinfo').textContent=Math.floor(population).toLocaleString()+' residents · '+(buildings.length-1)+' homes · '+shops.length+' markets · '+farms.length+' farms · '+roads.length+' road segments · '+docks.length+' piers · '+townStructures.length+' civic and trade structures · '+citizenMinds.length+' independent minds · '+(architectureCulture?.styleName||'founding architecture')+' · generation '+(architectureCulture?.generation||1)+' · '+Math.floor(food)+' food. The town uses terrain-aware siting, connected streets, mixed-use neighborhoods and productive land.';
+  document.getElementById('settlementinfo').textContent=Math.floor(population).toLocaleString()+' residents · '+(buildings.length-1)+' homes · '+shops.length+' markets · '+farms.length+' farms · '+roads.length+' road segments · '+docks.length+' piers · '+townStructures.length+' civic and trade structures · '+citizenMinds.length+' independent minds · all citizens educated in '+CITY_PLANNING_CURRICULUM.length+' city-planning principles · '+(architectureCulture?.styleName||'founding architecture')+' · generation '+(architectureCulture?.generation||1)+' · '+Math.floor(food)+' food. The town uses terrain-aware siting, connected streets, mixed-use neighborhoods and productive land.';
  }
 }
 function createIndependentSettlement(x,z,index){
