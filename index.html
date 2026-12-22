@@ -503,7 +503,7 @@ function updatePeople(dt){
  while(people.length>desired){const p=people.pop();city.remove(p.group)}
  for(const p of people){
   p.decision-=dt;
-  if(!p.target||p.decision<=0||Math.hypot(p.target.x-p.group.position.x,p.target.z-p.group.position.z)<.008)choosePersonGoal(p);
+  if(!p.target||Math.hypot(p.target.x-p.group.position.x,p.target.z-p.group.position.z)<.008)choosePersonGoal(p);
   if(!p.target)continue;
   const waypoint=p.route?.[p.routeIndex]||p.target,dx=waypoint.x-p.group.position.x,dz=waypoint.z-p.group.position.z,dist=Math.hypot(dx,dz);
   if(dist<.004){if(p.routeIndex<(p.route?.length||0)-1){p.routeIndex++;continue}else{p.target=null;continue}}
@@ -726,7 +726,8 @@ function choosePersonGoal(p){
  const mind=citizenMinds[p.seed],roll=hash(p.seed+Math.floor(day*3),seed),hour=(day%1)*24,home=p.home?{x:p.home.position.x,z:p.home.position.z}:{x:settlement.x,z:settlement.z};
  const atHome=Math.hypot(home.x-p.group.position.x,home.z-p.group.position.z)<.012,workWindow=hour>=7&&hour<17;
  let target=null,goal='home';
- if(workWindow&&roll<(.58+(mind?.personality.conscientiousness||.5)*.28)){target=workDestination(p);if(target)goal='work'}
+ if(p.goal==='work'||p.goal==='market'){target=home;goal='home'}
+ else if(workWindow&&roll<(.58+(mind?.personality.conscientiousness||.5)*.28)){target=workDestination(p);if(target)goal='work'}
  if(!target&&atHome&&roll>.76&&shops.length){const shop=shops[Math.floor(roll*shops.length)%shops.length];target={x:shop.position.x,z:shop.position.z};goal='market'}
  if(!target)target=home;
  p.target=target;p.goal=goal;p.route=roadRoute(p.group.position,target);p.routeIndex=0;p.decision=goal==='work'?(1.5+roll*2):(2+roll*5);
