@@ -456,35 +456,58 @@ function advanceConstruction(dt){
  }
 }
 function createPerson(index){
- const g=new THREE.Group();
- const shirtColors=[0x6e5140,0x6d7650,0x8b7654,0x596b70,0x806044,0x62534b];
- const shirt=new THREE.MeshStandardMaterial({color:shirtColors[index%shirtColors.length],roughness:1});
- const skin=new THREE.MeshStandardMaterial({color:0xb98e6b,roughness:1});
- const body=new THREE.Mesh(new THREE.CylinderGeometry(.0015,.002,.006,5),shirt);
- body.position.y=.004;g.add(body);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.0015,5,4),skin);
- head.position.y=.008;g.add(head);
- const x=settlement.x+(hash(index,seed)-.5)*.16,z=settlement.z+(hash(index+91,seed)-.5)*.16;
+ const g=new THREE.Group(),shirtColors=[0x6e5140,0x6d7650,0x8b7654,0x596b70,0x806044,0x62534b];
+ const shirt=new THREE.MeshStandardMaterial({color:shirtColors[index%shirtColors.length],roughness:1}),skin=new THREE.MeshStandardMaterial({color:0xb98e6b,roughness:1});
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.0015,.002,.006,5),shirt);body.position.y=.004;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.0015,5,4),skin);head.position.y=.008;g.add(head);
+ const mind=citizenMinds[index]||createCitizenMind(index),homes=buildings.filter(b=>b!==buildings[0]),home=homes.length?homes[index%homes.length]:buildings[0];
+ const x=home?home.position.x:settlement.x+(hash(index,seed)-.5)*.16,z=home?home.position.z:settlement.z+(hash(index+91,seed)-.5)*.16;
  g.position.set(x,terrainAt(x,z)+.001,z);city.add(g);
- const role=index%7===0?'farmer':index%11===0?'merchant':index%5===0?'builder':'resident';
- return {group:g,role,home:null,target:null,goal:'home',decision:0,speed:.018+hash(index,seed)*.012,seed:index};
+ return {group:g,role:mind.job,home,target:null,route:[],routeIndex:0,goal:'home',decision:0,speed:.018+hash(index,seed)*.012,seed:index};
 }
-
+function closestRoadPoint(x,z){
+ let best=null,bestD=Infinity;
+ for(const seg of streetSegments){const dx=seg.x2-seg.x1,dz=seg.z2-seg.z1,l2=dx*dx+dz*dz||1,t=clamp(((x-seg.x1)*dx+(z-seg.z1)*dz)/l2,0,1),px=seg.x1+dx*t,pz=seg.z1+dz*t,d=Math.hypot(x-px,z-pz);if(d<bestD){bestD=d;best={x:px,z:pz,seg}}}
+ return best;
+}
+function roadRoute(from,to){
+ if(!streetSegments.length)return [to];
+ const a=closestRoadPoint(from.x,from.z),b=closestRoadPoint(to.x,to.z);if(!a||!b)return [to];
+ const key=(x,z)=>Math.round(x*100000)+','+Math.round(z*100000),nodes=new Map(),edges=new Map();
+ const addNode=(x,z)=>{const k=key(x,z);if(!nodes.has(k)){nodes.set(k,{x,z});edges.set(k,[])}return k};
+ const connect=(ka,kb,cost)=>{edges.get(ka).push({to:kb,cost});edges.get(kb).push({to:ka,cost})};
+ for(const seg of streetSegments){const p=addNode(seg.x1,seg.z1),q=addNode(seg.x2,seg.z2);connect(p,q,seg.len)}
+ const attach=point=>{const p=addNode(point.x,point.z),seg=point.seg,k1=addNode(seg.x1,seg.z1),k2=addNode(seg.x2,seg.z2);connect(p,k1,Math.hypot(point.x-seg.x1,point.z-seg.z1));connect(p,k2,Math.hypot(point.x-seg.x2,point.z-seg.z2));return p};
+ const source=attach(a),dest=attach(b),dist=new Map([[source,0]]),prev=new Map(),remaining=new Set(nodes.keys());
+ while(remaining.size){let current=null,best=Infinity;for(const k of remaining){const d=dist.get(k)??Infinity;if(d<best){best=d;current=k}}if(current===null||!Number.isFinite(best)||current===dest)break;remaining.delete(current);for(const edge of edges.get(current)){const nd=best+edge.cost;if(nd<(dist.get(edge.to)??Infinity)){dist.set(edge.to,nd);prev.set(edge.to,current)}}}
+ const path=[];let cursor=dest,guard=0;if(source!==dest&&!prev.has(dest))return [to];
+ while(cursor&&guard++<nodes.size){const p=nodes.get(cursor);if(p)path.push({x:p.x,z:p.z});if(cursor===source)break;cursor=prev.get(cursor)}
+ path.reverse();const compact=[];for(const p of path){const last=compact[compact.length-1];if(!last||Math.hypot(p.x-last.x,p.z-last.z)>.002)compact.push(p)}
+ return [{x:a.x,z:a.z},...compact,{x:b.x,z:b.z},to];
+}
+function workDestination(p){
+ let choices=[];
+ if(p.role==='farmer')choices=farms;
+ else if(p.role==='merchant'||p.role==='trader')choices=[...shops,...townStructures.filter(v=>v.kind==='warehouse')];
+ else if(p.role==='craftsperson'||p.role==='laborer')choices=townStructures.filter(v=>v.kind==='workshop'||v.kind==='warehouse');
+ else if(p.role==='fisher')choices=[...docks,...townStructures.filter(v=>v.kind==='warehouse')];
+ else if(p.role==='builder')choices=constructionSites.length?constructionSites:townStructures.filter(v=>v.kind==='workshop');
+ else if(p.role==='scholar'||p.role==='caregiver'||p.role==='guard')choices=townStructures.filter(v=>v.kind==='church'||v.kind==='market');
+ if(!choices.length)return null;
+ const item=choices[p.seed%choices.length],obj=item.group||item,x=obj.position?.x??item.x,z=obj.position?.z??item.z;
+ return Number.isFinite(x)&&Number.isFinite(z)?{x,z}:null;
+}
 function updatePeople(dt){
  const desired=Math.min(300,Math.floor(population));
  while(people.length<desired)people.push(createPerson(people.length));
- while(people.length>desired){const p=people.pop();city.remove(p.group);}
+ while(people.length>desired){const p=people.pop();city.remove(p.group)}
  for(const p of people){
   p.decision-=dt;
   if(!p.target||p.decision<=0||Math.hypot(p.target.x-p.group.position.x,p.target.z-p.group.position.z)<.008)choosePersonGoal(p);
   if(!p.target)continue;
-  const dx=p.target.x-p.group.position.x,dz=p.target.z-p.group.position.z,dist=Math.hypot(dx,dz);
-  if(dist>.004){
-   const step=Math.min(dist,p.speed*dt);
-   p.group.position.x+=dx/dist*step;p.group.position.z+=dz/dist*step;
-   p.group.rotation.y=Math.atan2(dx,dz);
-   p.group.position.y=terrainAt(p.group.position.x,p.group.position.z)+.001;
-  }
+  const waypoint=p.route?.[p.routeIndex]||p.target,dx=waypoint.x-p.group.position.x,dz=waypoint.z-p.group.position.z,dist=Math.hypot(dx,dz);
+  if(dist<.004){if(p.routeIndex<(p.route?.length||0)-1){p.routeIndex++;continue}else{p.target=null;continue}}
+  const step=Math.min(dist,p.speed*dt);p.group.position.x+=dx/dist*step;p.group.position.z+=dz/dist*step;p.group.rotation.y=Math.atan2(dx,dz);p.group.position.y=terrainAt(p.group.position.x,p.group.position.z)+.001;
  }
 }
 
@@ -700,26 +723,15 @@ function runCityPlanner(){
 }
 
 function choosePersonGoal(p){
- const mind=citizenMinds[p.seed],goal=mind?.goal||'work',roll=hash(p.seed+Math.floor(day*3),seed);
- let target=null;
- if((goal==='find food'||p.role==='farmer')&&farms.length){
-  const f=farms[Math.floor(roll*farms.length)%farms.length];target={x:f.position.x+(roll-.5)*.08,z:f.position.z+(roll-.5)*.08};
- }else if((goal==='meet people'||p.role==='merchant')&&shops.length){
-  const sh=shops[Math.floor(roll*shops.length)%shops.length];target={x:sh.position.x+(roll-.5)*.025,z:sh.position.z+.025};
- }else if(goal==='rest'&&buildings.length>1){
-  const b=buildings[1+Math.floor(roll*(buildings.length-1))]||buildings[0];target={x:b.position.x,z:b.position.z};
- }else if(goal==='help community'&&buildings.length){
-  target={x:buildings[0].position.x,z:buildings[0].position.z};
- }else if(goal==='explore'&&settlement){
-  for(let k=0;k<12;k++){const a=roll*6.28+k*2.4,r=.12+k*.025,x=settlement.x+Math.cos(a)*r,z=settlement.z+Math.sin(a)*r;if(isBuildableLand(x,z)){target={x,z};break}}
- }else if(goal==='work'&&farms.length){
-  const f=farms[Math.floor(roll*farms.length)%farms.length];target={x:f.position.x,z:f.position.z};
- }else if(buildings.length>1){
-  const b=buildings[1+Math.floor(roll*(buildings.length-1))]||buildings[0];target={x:b.position.x+(roll-.5)*.02,z:b.position.z+(roll-.5)*.02};
- }
- if(target){p.target=target;p.goal=goal}
- p.decision=1.5+roll*4;
+ const mind=citizenMinds[p.seed],roll=hash(p.seed+Math.floor(day*3),seed),hour=(day%1)*24,home=p.home?{x:p.home.position.x,z:p.home.position.z}:{x:settlement.x,z:settlement.z};
+ const atHome=Math.hypot(home.x-p.group.position.x,home.z-p.group.position.z)<.012,workWindow=hour>=7&&hour<17;
+ let target=null,goal='home';
+ if(workWindow&&roll<(.58+(mind?.personality.conscientiousness||.5)*.28)){target=workDestination(p);if(target)goal='work'}
+ if(!target&&atHome&&roll>.76&&shops.length){const shop=shops[Math.floor(roll*shops.length)%shops.length];target={x:shop.position.x,z:shop.position.z};goal='market'}
+ if(!target)target=home;
+ p.target=target;p.goal=goal;p.route=roadRoute(p.group.position,target);p.routeIndex=0;p.decision=goal==='work'?(1.5+roll*2):(2+roll*5);
 }
+
 function simulate(dt){
  if(!settlement||dt<=0)return;
  day+=dt;
