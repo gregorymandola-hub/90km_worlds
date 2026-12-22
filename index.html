@@ -313,7 +313,7 @@ function makeFarm(x,z,size=.18){
  city.add(g);farms.push(g);foodCapacity+=60;return true
 }
 function initializeArchitectureCulture(){
- architectureCulture={generation:1,styleName:'Founders’ vernacular',roofPitch:.66,footprint:1,wallHeight:.55,porch:.42,raisedFloor:.12,windowCount:2,roofForm:0,timberTone:0,stoneBase:.45,nextEvolution:day+365*4,heritage:[]};
+ architectureCulture={generation:1,styleName:'Founders’ vernacular',family:'vernacular',roofPitch:.66,footprint:1,wallHeight:.55,porch:.42,raisedFloor:.12,windowCount:2,roofForm:0,timberTone:0,ornament:.18,verticality:.2,mass:.35,archShape:.2,nextEvolution:day+365*4,heritage:[]};
 }
 function architectureFitness(g){
  // Selection pressures are environmental and material, not a hand-picked historical style.
@@ -339,11 +339,12 @@ function evolveArchitecture(dt){
  trial.windowCount=clamp(c.windowCount+(hash(c.generation+71,seed)>.68?1:hash(c.generation+91,seed)<.32?-1:0),1,4);
  trial.roofForm=hash(c.generation+17,seed)>.68?(c.roofForm+1)%4:c.roofForm;
  trial.timberTone=hash(c.generation+29,seed)>.78?(c.timberTone+1)%3:c.timberTone;
+ trial.ornament=mutate(c.ornament,.34,0,1);trial.verticality=mutate(c.verticality,.38,0,1);trial.mass=mutate(c.mass,.38,0,1);trial.archShape=mutate(c.archShape,.42,0,1);const families=['vernacular','gothic','brutalist','cottage','classical','art-deco','japanese','modernist','organic'];trial.family=hash(c.generation+113,seed)>.78?families[Math.floor(hash(c.generation+127,seed)*families.length)]:c.family;
  const currentScore=architectureFitness(c),trialScore=architectureFitness(trial);
  // Successful designs spread gradually; weaker experiments can remain as rare local variations.
  if(trialScore>=currentScore-.025){
-  c.roofPitch=trial.roofPitch;c.footprint=trial.footprint;c.wallHeight=trial.wallHeight;c.porch=trial.porch;c.raisedFloor=trial.raisedFloor;c.windowCount=trial.windowCount;c.roofForm=trial.roofForm;c.timberTone=trial.timberTone;c.generation++;
-  c.styleName=['Cape Fear vernacular','Raised coastal timber','Wide-eaved village style','Compact gabled tradition'][c.roofForm];
+  c.roofPitch=trial.roofPitch;c.footprint=trial.footprint;c.wallHeight=trial.wallHeight;c.porch=trial.porch;c.raisedFloor=trial.raisedFloor;c.windowCount=trial.windowCount;c.roofForm=trial.roofForm;c.timberTone=trial.timberTone;c.ornament=trial.ornament;c.verticality=trial.verticality;c.mass=trial.mass;c.archShape=trial.archShape;c.family=trial.family;c.generation++;
+  c.styleName=c.family==='vernacular'?'Local vernacular':c.family[0].toUpperCase()+c.family.slice(1)+' influence';
   c.heritage.push({generation:c.generation,styleName:c.styleName,score:trialScore});
   if(c.heritage.length>8)c.heritage.shift();
   toast('The settlement’s architecture is evolving: '+c.styleName);
@@ -383,7 +384,18 @@ function makeHouse(x,z,s,variant=0){
   addPart(g,new THREE.BoxGeometry(w*.78,s*.025,porchD*1.12),roof,0,wallH*.72,d*.68);
  }
  if(c.raisedFloor>.2){for(const px of [-w*.38,w*.38])for(const pz of [-d*.38,d*.38])addPart(g,new THREE.BoxGeometry(.002,s*c.raisedFloor,.002),trim,px,-s*c.raisedFloor*.5,pz)}
+ // Open-ended procedural style influences; the shared genome and builder variation combine these traits.
+ if(c.family==='gothic'||c.archShape>.78){const count=Math.max(1,Math.min(4,Math.round(c.verticality*4)));for(let i=0;i<count;i++){const px=(i-(count-1)/2)*w*.28;addPart(g,new THREE.BoxGeometry(w*.09,wallH*.58,.002),trim,px,wallH*.62,d/2+.002);addPart(g,new THREE.ConeGeometry(w*.055,wallH*.18,3),roof,px,wallH*.99,d/2+.002,0,0,Math.PI)}if(c.ornament>.35)for(const px of [-w*.43,w*.43])addPart(g,new THREE.BoxGeometry(w*.055,wallH*.9,w*.055),stone,px,wallH*.48,-d*.2)}
+ if(c.family==='brutalist'||c.mass>.78){const concrete=new THREE.MeshStandardMaterial({color:0x777b79,roughness:.96});addPart(g,new THREE.BoxGeometry(w*1.08,wallH*.22,d*1.08),concrete,0,wallH*.18,0);if(c.mass>.55)addPart(g,new THREE.BoxGeometry(w*.28,wallH*.55,d*.3),concrete,w*.32,wallH*.78,-d*.18);for(let i=0;i<3;i++)addPart(g,new THREE.BoxGeometry(w*.035,wallH*.72,.003),trim,(i-1)*w*.22,wallH*.52,d/2+.003)}
+ if(c.family==='cottage'){const chimney=new THREE.MeshStandardMaterial({color:0x795a45,roughness:1});addPart(g,new THREE.BoxGeometry(w*.13,wallH*.62,w*.13),chimney,w*.3,wallH*1.08,-d*.2);addPart(g,new THREE.BoxGeometry(w*1.18,s*.035,d*1.2),roof,0,wallH+s*.035,0,0,0,.05)}
+ if(c.family==='classical'||c.family==='art-deco'){const columnMat=c.family==='classical'?stone:trim,columns=c.family==='classical'?4:3;for(let i=0;i<columns;i++){const px=(i-(columns-1)/2)*w*.27;addPart(g,new THREE.CylinderGeometry(w*.025,w*.032,wallH*.72,6),columnMat,px,wallH*.38,d*.51);addPart(g,new THREE.BoxGeometry(w*.13,s*.018,w*.08),columnMat,px,wallH*.76,d*.51)}if(c.family==='art-deco')for(let i=0;i<4;i++)addPart(g,new THREE.BoxGeometry(w*.035,wallH*(.35+i*.13),.003),trim,(i-1.5)*w*.2,wallH*(.35+i*.065),-d*.51)}
+ if(c.family==='japanese'){addPart(g,new THREE.BoxGeometry(w*1.28,s*.025,d*1.24),roof,0,wallH+s*.04,0);for(const px of [-w*.43,w*.43])for(const pz of [-d*.42,d*.42])addPart(g,new THREE.BoxGeometry(.002,wallH*.8,.002),trim,px,wallH*.4,pz)}
+ if(c.family==='modernist'){const accent=new THREE.MeshStandardMaterial({color:0xb6b6aa,roughness:.8});addPart(g,new THREE.BoxGeometry(w*1.22,s*.018,d*.68),accent,0,wallH*.82,-d*.12);addPart(g,new THREE.BoxGeometry(w*.32,wallH*.24,.003),glass,w*.28,wallH*.62,d*.51)}
+ if(c.family==='organic')addPart(g,new THREE.SphereGeometry(w*.38,8,5,0,Math.PI*2,0,Math.PI/2),roof,0,wallH*.82,0);
+ if(c.ornament>.68)for(let i=0;i<4;i++)addPart(g,new THREE.BoxGeometry(w*.035,s*.018,.003),trim,(i-1.5)*w*.2,wallH*.92,d*.51);
  if(style===3){addPart(g,new THREE.BoxGeometry(s*.09,wallH*.9,s*.09),stone,w*.34,wallH*.85,-d*.2);addPart(g,new THREE.BoxGeometry(s*.12,s*.025,s*.12),roof,w*.34,wallH*1.32,-d*.2)}
+ g.userData.architectureFamily=c.family;
+
  g.userData.architectureStyle=c.styleName||'Founders’ vernacular';g.userData.architectureGeneration=c.generation||1;g.userData.architectureGenome={roofPitch:c.roofPitch,roofForm:c.roofForm,footprint:c.footprint,porch:c.porch,raisedFloor:c.raisedFloor};
  city.add(g);return g
 }
