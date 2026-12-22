@@ -66,20 +66,17 @@ function terrainAt(x,z){
  if(!elevationPixels)return 0;
  const w=elevationPixels.width,h=elevationPixels.height,u=(1-clamp((x+HALF)/WORLD,0,1))*(w-1)*(2/3)+(w-1)*.07,v=(1-clamp((z+HALF)/WORLD,0,1))*(h-1)*(2/3)+(h-1)*.40,x0=Math.floor(u),z0=Math.floor(v),x1=Math.min(w-1,x0+1),z1=Math.min(h-1,z0+1),fx=u-x0,fz=v-z0;
  const a=elevationPixels[z0*w+x0],b=elevationPixels[z0*w+x1],c=elevationPixels[z1*w+x0],d=elevationPixels[z1*w+x1],raw=(a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
- // Preserve the source shoreline mask so smoothing does not flood or erase the coast.
  if(!Number.isFinite(raw)||raw<=elevationBaselineMeters)return 0;
- const cx=Math.round(u),cz=Math.round(v),near=[];
- // A 5x5 median rejects isolated DEM bumps and pits across roughly a 75 m footprint.
- // This smooths small noisy rises while retaining broad natural elevation changes.
- for(let oy=-2;oy<=2;oy++)for(let ox=-2;ox<=2;ox++){
+ const cx=Math.round(u),cz=Math.round(v);
+ let sum=0,weight=0;
+ for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
   const sx=clamp(cx+ox,0,w-1),sz=clamp(cz+oy,0,h-1),sample=elevationPixels[sz*w+sx];
-  if(Number.isFinite(sample)&&sample>elevationBaselineMeters)near.push(sample);
+  if(!Number.isFinite(sample)||sample<=elevationBaselineMeters)continue;
+  const wt=(ox===0&&oy===0)?4:(ox===0||oy===0)?2:1;
+  sum+=sample*wt;weight+=wt;
  }
- if(!near.length)return 0;
- near.sort((a,b)=>a-b);
- const median=near[Math.floor(near.length/2)];
- // Favor the robust median to remove tiny hills, while retaining some source detail.
- const softened=median*.75+Math.min(raw,median*1.5)*.25;
+ if(!weight)return 0;
+ const average=sum/weight,softened=average*.75+Math.min(raw,average*1.5)*.25;
  return Math.max(0,(softened-elevationBaselineMeters)*.001485*5.0);
 }
 function fastTerrainAt(x,z){
@@ -1197,7 +1194,7 @@ document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a',
 function moveCamera(dt){const forward=new THREE.Vector3(controls.target.x-camera.position.x,0,controls.target.z-camera.position.z).normalize(),right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize(),move=new THREE.Vector3();if(keys.has('w'))move.add(forward);if(keys.has('s'))move.sub(forward);if(keys.has('d'))move.add(right);if(keys.has('a'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(24*dt);const nx=clamp(controls.target.x+move.x,-28,28),nz=clamp(controls.target.z+move.z,-28,28);move.set(nx-controls.target.x,0,nz-controls.target.z);camera.position.add(move);controls.target.add(move)}}
 renderer.domElement.addEventListener('pointerdown',e=>{renderer.domElement.focus();if(e.button===0)pickGround(e)});document.getElementById('found').onclick=foundSettlement;document.getElementById('pause').onclick=()=>{paused=!paused;document.getElementById('pause').textContent=paused?'Resume':'Pause'};document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.classList.toggle('primary',x===b));toast('Simulation speed '+speed+'×')});document.getElementById('reset').onclick=()=>{makeWorld();paused=true;document.getElementById('pause').textContent='Resume'};
 const mobilePanelsButton=document.getElementById('mobilePanels');mobilePanelsButton?.addEventListener('click',()=>{const open=document.body.classList.toggle('mobile-panels');mobilePanelsButton.textContent=open?'Hide panels':'Show panels';mobilePanelsButton.setAttribute('aria-expanded',String(open))});
-window.__startWorld=async()=>{const button=document.getElementById('loadHome'),status=document.getElementById('loadStatus'),loading=document.getElementById('regionLoading');button.disabled=true;button.textContent='Loading…';if(status)status.textContent='';document.getElementById('locationScreen').style.display='none';loading.style.display='flex';try{await loadElevationGrid();makeWorld();renderer.domElement.style.visibility='visible';document.getElementById('worldinfo').textContent='1500 AD · Cape Fear terrain loaded from the original USGS 3DEP elevation tiles.';await loadHydrography();await makeRivers();makeInlandWater();loading.style.display='none';}catch(error){console.error('Cape Fear terrain load failed:',error);const message=error?.message||String(error);loading.style.display='none';document.getElementById('locationScreen').style.display='flex';if(status)status.textContent='Could not load terrain: '+message;toast('Terrain load failed: '+message);button.disabled=false;button.textContent='Try Loading Again'}};
+window.__startWorld=async()=>{const button=document.getElementById('loadHome'),status=document.getElementById('loadStatus'),loading=document.getElementById('regionLoading');button.disabled=true;button.textContent='Loading…';if(status)status.textContent='';document.getElementById('locationScreen').style.display='none';loading.style.display='flex';try{await loadElevationGrid();makeWorld();renderer.domElement.style.visibility='visible';document.getElementById('worldinfo').textContent='1500 AD · Cape Fear terrain loaded from the original USGS 3DEP elevation tiles.';await Promise.all([loadHydrography(),makeRivers()]);makeInlandWater();loading.style.display='none';}catch(error){console.error('Cape Fear terrain load failed:',error);const message=error?.message||String(error);loading.style.display='none';document.getElementById('locationScreen').style.display='flex';if(status)status.textContent='Could not load terrain: '+message;toast('Terrain load failed: '+message);button.disabled=false;button.textContent='Try Loading Again'}};
 renderer.domElement.style.visibility='hidden';
 function animate(t){requestAnimationFrame(animate);const dt=Math.min((t-lastTick)/1000,.1);lastTick=t;for(const m of waterMaterials)if(m.userData.waterShader)m.userData.waterShader.uniforms.uWaterTime.value=t*.001;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();updateIndependentLabels();renderer.render(scene,camera)}
 requestAnimationFrame(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
