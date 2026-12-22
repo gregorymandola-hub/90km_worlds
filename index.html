@@ -40,7 +40,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.domElement.tab
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=.08;controls.maxDistance=130;
 scene.add(new THREE.HemisphereLight(0xe8f1e9,0x68705b,1.45));const sun=new THREE.DirectionalLight(0xfff1d6,2.0);sun.position.set(-45,85,35);scene.add(sun);
 const ground=new THREE.Group();scene.add(ground);const city=new THREE.Group();scene.add(city);const overlay=new THREE.Group();scene.add(overlay);
-const WORLD_SEED=731942;let riverGuide=[];let streetSegments=[];let heightData=null,elevationPixels=null,hydroMask=null,elevationBaselineMeters=0,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,housingCapacity=0,pendingConstruction=0,food=0,foodCapacity=0,farmBuildTimer=0,shops=[],farms=[],constructionSites=[],people=[],buildings=[],roads=[],docks=[],citizenMinds=[],mindCursor=0,plannerTimer=0,lastTick=0;const keys=new Set();
+const WORLD_SEED=731942;let riverGuide=[];let streetSegments=[];let heightData=null,elevationPixels=null,hydroMask=null,elevationBaselineMeters=0,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,housingCapacity=0,pendingConstruction=0,food=0,foodCapacity=0,farmBuildTimer=0,shops=[],farms=[],townStructures=[],constructionSites=[],people=[],buildings=[],roads=[],docks=[],citizenMinds=[],mindCursor=0,plannerTimer=0,lastTick=0;const keys=new Set();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
 function noise(x,z){let ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;fx=fx*fx*(3-2*fx);fz=fz*fz*(3-2*fz);let a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz}
@@ -139,7 +139,7 @@ function makeVegetation(){
  for(const [mesh,count] of [[trunks,nt],[pines,np],[canopies,nc],[shrubs,ns]]){mesh.count=count;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();ground.add(mesh)}
  console.info("Cape Fear dense inland forests",{trees:nt,pines:np,broadleafCanopies:nc,shrubs:ns});
 }
-function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;housingCapacity=0;pendingConstruction=0;food=0;foodCapacity=0;farmBuildTimer=0;shops=[];farms=[];constructionSites=[];people=[];buildings=[];roads=[];docks=[];citizenMinds=[];mindCursor=0;plannerTimer=0;streetSegments=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();ground.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})));makeVegetation();makeWater();const grid=new THREE.GridHelper(WORLD,12,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 60 × 60 km world generated')}
+function makeWorld(){clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();selected=null;settlement=null;day=1;population=0;housingCapacity=0;pendingConstruction=0;food=0;foodCapacity=0;farmBuildTimer=0;shops=[];farms=[];townStructures=[];constructionSites=[];people=[];buildings=[];roads=[];docks=[];citizenMinds=[];mindCursor=0;plannerTimer=0;streetSegments=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();ground.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})));makeVegetation();makeWater();const grid=new THREE.GridHelper(WORLD,12,0x60756b,0x84958a);grid.position.y=-.32;grid.material.transparent=true;grid.material.opacity=.18;ground.add(grid);camera.position.set(75,82,92);controls.target.set(0,0,0);controls.update();document.getElementById('hint').style.display='block';document.getElementById('selection').textContent='No settlement founded.';document.getElementById('settlementinfo').textContent='Click a suitable point on the map to place your first town center.';document.getElementById('found').disabled=true;updateHUD();toast('New 60 × 60 km world generated')}
 function makeInlandWater(){if(!hydroMask)return;const water=[],cell=.18,w=4096,h=4096;for(let x=-HALF;x<HALF;x+=cell)for(let z=-HALF;z<HALF;z+=cell){const wx=x+cell/2,wz=z+cell/2,px=Math.round((1-(wx+HALF)/WORLD)*(w-1)),pz=Math.round((1-(wz+HALF)/WORLD)*(h-1));if(hydroMask[pz*w+px]){const y=.001;water.push(x,y,z,x+cell,y,z,x+cell,y,z+cell,x,y,z,x+cell,y,z+cell,x,y,z+cell)}}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(water,3));wg.computeVertexNormals();const inland=new THREE.Mesh(wg,new THREE.MeshStandardMaterial({color:0x287f9d,roughness:.22,metalness:0,side:THREE.DoubleSide}));inland.userData.isWater=true;ground.add(inland)}
 function makeWater(){const positions=[],step=.12;for(let x=-HALF;x<HALF;x+=step)for(let z=-HALF;z<HALF;z+=step){if(terrainAt(x+step/2,z+step/2)<=.001){const y=0;positions.push(x,y,z,x+step,y,z,x+step,y,z+step,x,y,z,x+step,y,z+step,x,y,z+step)}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4386a0,roughness:.3,metalness:.05,transparent:true,opacity:.94,side:THREE.DoubleSide}));mesh.position.y=.001;mesh.userData.isWater=true;ground.add(mesh);}
 async function makeRivers(){
@@ -203,6 +203,9 @@ function foundSettlement(){
  // rather than running underneath the building.
  const street=[[-.38,.085],[-.25,.075],[-.12,.065],[.02,.055],[.17,.045],[.34,.025]];
  for(let i=1;i<street.length;i++)makeRoad(selected.x+street[i-1][0],selected.z+street[i-1][1],selected.x+street[i][0],selected.z+street[i][1]);
+ // The civic core includes a public market square and parish church.
+ createHistoricalStructure('market',selected.x-.22,selected.z+.20);
+ createHistoricalStructure('church',selected.x+.22,selected.z+.22);
  // Founding shops face the civic square, with a little breathing room around the hall.
  for(const p of [[-.105,-.075],[.105,-.075],[-.13,.12],[.13,.12]])makeShop(selected.x+p[0],selected.z+p[1],.016);
  // Founding homes sit beyond the commercial center.
@@ -217,6 +220,29 @@ function foundSettlement(){
 }
 function addPart(group,geometry,material,x,y,z,rx=0,ry=0,rz=0){
  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,rz);group.add(mesh);return mesh
+}
+function createHistoricalStructure(kind,x,z){
+ if(!isBuildableLand(x,z))return false;
+ const g=new THREE.Group(),y=terrainAt(x,z),wood=new THREE.MeshStandardMaterial({color:0x79583b,roughness:1}),dark=new THREE.MeshStandardMaterial({color:0x49382b,roughness:1}),stone=new THREE.MeshStandardMaterial({color:0x777064,roughness:1}),plaster=new THREE.MeshStandardMaterial({color:0xb5a17d,roughness:1}),roof=new THREE.MeshStandardMaterial({color:0x514238,roughness:1}),thatch=new THREE.MeshStandardMaterial({color:0x998052,roughness:1}),metal=new THREE.MeshStandardMaterial({color:0x373a38,roughness:.8});
+ g.position.set(x,y,z);city.add(g);const record={kind,group:g,x,z};
+ if(kind==='market'){
+  addPart(g,new THREE.BoxGeometry(.17,.002,.17),stone,0,.001,0);
+  for(const [a,b] of [[-.045,-.045],[.045,-.045],[-.045,.045],[.045,.045]]){addPart(g,new THREE.BoxGeometry(.048,.009,.032),wood,a,.008,b);addPart(g,new THREE.BoxGeometry(.052,.003,.036),thatch,a,.016,b);for(const dx of [-.021,.021])for(const dz of [-.013,.013])addPart(g,new THREE.BoxGeometry(.002,.016,.002),dark,a+dx,.008,b+dz)}
+  addPart(g,new THREE.CylinderGeometry(.012,.014,.012,10),stone,0,.008,0);addPart(g,new THREE.CylinderGeometry(.009,.009,.002,10),metal,0,.015,0);for(const dx of [-.014,.014])addPart(g,new THREE.BoxGeometry(.002,.025,.002),wood,dx,.022,0);
+ }else if(kind==='church'){
+  addPart(g,new THREE.BoxGeometry(.062,.035,.105),plaster,0,.019,0);addPart(g,new THREE.BoxGeometry(.04,.008,.114),roof,-.015,.043,0,0,0,.62);addPart(g,new THREE.BoxGeometry(.04,.008,.114),roof,.015,.043,0,0,0,-.62);addPart(g,new THREE.BoxGeometry(.026,.048,.028),stone,0,.024,-.061);addPart(g,new THREE.ConeGeometry(.021,.035,4),roof,0,.065,-.061,0,Math.PI/4);addPart(g,new THREE.BoxGeometry(.002,.018,.002),metal,0,.092,-.061);addPart(g,new THREE.BoxGeometry(.014,.002,.002),metal,0,.094,-.061);addPart(g,new THREE.BoxGeometry(.018,.025,.002),dark,0,.014,.054);
+ }else if(kind==='mill'){
+  addPart(g,new THREE.CylinderGeometry(.025,.038,.09,8),plaster,0,.045,0);addPart(g,new THREE.ConeGeometry(.041,.025,8),roof,0,.102,0);for(let a=0;a<4;a++){const q=a*Math.PI/2;addPart(g,new THREE.BoxGeometry(.008,.066,.002),thatch,Math.sin(q)*.034,.068+Math.cos(q)*.034,.045,0,0,-q)}
+ }else if(kind==='livestock'){
+  addPart(g,new THREE.BoxGeometry(.10,.026,.075),wood,0,.014,0);addPart(g,new THREE.BoxGeometry(.062,.024,.082),thatch,0,.039,0);
+  for(let i=0;i<6;i++){const a=i*2.4,px=Math.cos(a)*.075,pz=Math.sin(a)*.06;addPart(g,new THREE.BoxGeometry(.012,.008,.019),i%2?plaster:dark,px,.008,pz);addPart(g,new THREE.BoxGeometry(.009,.009,.009),plaster,px,.014,pz-.008)}
+  for(const side of [-1,1])for(let i=0;i<5;i++)addPart(g,new THREE.BoxGeometry(.003,.018,.003),dark,side*.095,.009,-.085+i*.042);for(const py of [.008,.016])addPart(g,new THREE.BoxGeometry(.19,.003,.003),wood,0,py,-.085);for(const px of [-.095,.095])for(const py of [.008,.016])addPart(g,new THREE.BoxGeometry(.003,.003,.17),wood,px,py,0);
+ }else if(kind==='workshop'){
+  addPart(g,new THREE.BoxGeometry(.075,.034,.06),wood,0,.018,0);addPart(g,new THREE.BoxGeometry(.088,.006,.07),roof,0,.038,0);addPart(g,new THREE.BoxGeometry(.014,.047,.014),stone,.026,.047,-.018);addPart(g,new THREE.CylinderGeometry(.009,.012,.008,8),metal,-.025,.013,.035,Math.PI/2,0,0);
+ }else if(kind==='warehouse'){
+  addPart(g,new THREE.BoxGeometry(.09,.043,.07),wood,0,.022,0);addPart(g,new THREE.BoxGeometry(.105,.008,.08),roof,0,.048,0);for(const px of [-.026,0,.026])addPart(g,new THREE.BoxGeometry(.012,.024,.002),dark,px,.015,.036);
+ }
+ g.userData.structureKind=kind;townStructures.push(record);return record;
 }
 function makeShop(x,z,s=.016){
  const style=shops.length%15,g=new THREE.Group(),y=terrainAt(x,z);
@@ -647,6 +673,11 @@ function runCityPlanner(){
  const farmsNeeded=farms.length*140<population*1.08;
  const shopsNeeded=shops.length<Math.max(4,Math.floor(population/85));
  const dockNeeded=docks.length<Math.max(1,Math.floor(population/280));
+ const count=kind=>townStructures.filter(item=>item.kind===kind).length;
+ const workshopNeeded=count('workshop')<Math.max(1,Math.floor(population/45));
+ const livestockNeeded=count('livestock')<Math.max(1,Math.floor(population/70));
+ const millNeeded=count('mill')<Math.max(1,Math.floor(population/110));
+ const warehouseNeeded=count('warehouse')<Math.max(1,Math.floor(population/150));
  // The town expands streets only when it needs frontage for a building.
  if(farmsNeeded){
   const p=findOpenLand(.42,1.15+Math.min(.85,population/900),220,'farm');
@@ -655,6 +686,14 @@ function runCityPlanner(){
   addBuilding(false);
  }else if(shopsNeeded){
   const p=findOpenLand(.08,.72+Math.min(.35,population/1400),180,'shop');if(p){makeShop(p.x,p.z,.016);toast('A new market opened')}
+ }else if(workshopNeeded){
+  const p=findOpenLand(.12,.8,180,'shop');if(p)createHistoricalStructure('workshop',p.x,p.z);
+ }else if(livestockNeeded){
+  const p=findOpenLand(.35,1.3,220,'farm');if(p)createHistoricalStructure('livestock',p.x,p.z);
+ }else if(millNeeded){
+  const p=findOpenLand(.3,1.5,220,'farm');if(p&&distanceToWater(p.x,p.z)<.6)createHistoricalStructure('mill',p.x,p.z);
+ }else if(warehouseNeeded){
+  const p=findOpenLand(.15,.9,180,'shop');if(p)createHistoricalStructure('warehouse',p.x,p.z);
  }else if(dockNeeded){
   addAutonomousDock();
  }
@@ -706,7 +745,7 @@ function updateHUD(){
  document.getElementById('area').textContent='LAND 3,600 KM²';
  if(settlement){
   document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;
-  document.getElementById('settlementinfo').textContent=Math.floor(population).toLocaleString()+' residents · '+(buildings.length-1)+' homes · '+shops.length+' markets · '+farms.length+' farms · '+roads.length+' road segments · '+docks.length+' piers · '+citizenMinds.length+' independent minds · '+Math.floor(food)+' food. The town uses terrain-aware siting, connected streets, mixed-use neighborhoods and productive land.';
+  document.getElementById('settlementinfo').textContent=Math.floor(population).toLocaleString()+' residents · '+(buildings.length-1)+' homes · '+shops.length+' markets · '+farms.length+' farms · '+roads.length+' road segments · '+docks.length+' piers · '+townStructures.length+' civic and trade structures · '+citizenMinds.length+' independent minds · '+Math.floor(food)+' food. The town uses terrain-aware siting, connected streets, mixed-use neighborhoods and productive land.';
  }
 }
 function toast(s){const el=document.getElementById('toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
