@@ -86,7 +86,30 @@ function terrainAt(x,z){
  return Math.max(0,(softened-elevationBaselineMeters)*.001485*5.0);
 }
 function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.045+13)*.38}
-function biomeColor(x,z,h){if(h<=.001)return new THREE.Color(0x477f91);const meters=h/(.001485*5.0);const m=moistureAt(x,z);const beach=new THREE.Color(0xb9ad88),grass=new THREE.Color(0x78966a),wet=new THREE.Color(0x668766),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x899b68);let color=grass.clone();color.lerp(wet,smooth(.48,.72,m)*.42);color.lerp(pine,smooth(.58,.82,m)*.48);color.lerp(upland,smooth(8,22,meters)*.32);if(meters<.55)color.lerp(beach,1-smooth(.12,.55,meters));return color}
+function biomeColor(x,z,h){
+  if(h<=.001)return new THREE.Color(0x477f91);
+  const meters=h/(.001485*5.0),m=moistureAt(x,z);
+  // Multi-scale natural ground variation: broad soil/vegetation patches with
+  // fine mottling, all deterministic so the world remains stable between runs.
+  const broad=fbm(x*.34+17,z*.34-29),fine=noise(x*1.35+71,z*1.35-43),grain=noise(x*3.1-9,z*3.1+26);
+  const wetland=smooth(.61,.82,m)*(1-smooth(.7,2.2,meters));
+  const dry=smooth(.25,.43,1-m),upland=smooth(3.5,15,meters);
+  const sand=new THREE.Color(0xb9aa82),dryGrass=new THREE.Color(0x85845c),grass=new THREE.Color(0x687b50);
+  const meadow=new THREE.Color(0x78845a),marsh=new THREE.Color(0x596f50),darkMarsh=new THREE.Color(0x485f49);
+  const uplandSoil=new THREE.Color(0x77765a),forestFloor=new THREE.Color(0x4e6347);
+  let color=grass.clone();
+  color.lerp(meadow,smooth(.34,.67,broad)*.48);
+  color.lerp(dryGrass,dry*.38);
+  color.lerp(marsh,wetland*.72);
+  color.lerp(darkMarsh,smooth(.76,.9,m)*wetland*.32);
+  color.lerp(uplandSoil,upland*.38);
+  color.lerp(forestFloor,smooth(.68,.86,broad)*smooth(.42,.72,m)*.24);
+  // Keep beaches narrow and tied to genuinely low coastal elevations.
+  color.lerp(sand,1-smooth(.08,.48,meters));
+  const variation=(fine-.5)*.075+(grain-.5)*.035+(broad-.5)*.045;
+  color.multiplyScalar(1+variation);
+  return color;
+}
 function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometry?.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
 async function loadHydrography(){
  const width=4096,height=4096,fullWest=-78.56,fullEast=-77.52,fullSouth=33.81,fullNorth=34.67,west=fullWest+(fullEast-fullWest)*.07,east=fullEast-(fullEast-fullWest)/3+(fullEast-fullWest)*.07,centerLon=(west+east)/2,south=fullSouth-(fullNorth-fullSouth)*.07,north=fullSouth+(fullNorth-fullSouth)*2/3-(fullNorth-fullSouth)*.07,centerLat=(south+north)/2;
