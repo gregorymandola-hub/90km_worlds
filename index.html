@@ -61,7 +61,7 @@ async function loadElevationGrid(){
 }
 function terrainAt(x,z){
  if(!elevationPixels)return 0;
- const w=elevationPixels.width,h=elevationPixels.height,u=(1-clamp((x+HALF)/WORLD,0,1))*(w-1)*(2/3),v=(1-clamp((z+HALF)/WORLD,0,1))*(h-1)*(2/3)+(h-1)/3,x0=Math.floor(u),z0=Math.floor(v),x1=Math.min(w-1,x0+1),z1=Math.min(h-1,z0+1),fx=u-x0,fz=v-z0;
+ const w=elevationPixels.width,h=elevationPixels.height,u=(1-clamp((x+HALF)/WORLD,0,1))*(w-1)*(2/3),v=(1-clamp((z+HALF)/WORLD,0,1))*(h-1)*(2/3)+(h-1)*.252,x0=Math.floor(u),z0=Math.floor(v),x1=Math.min(w-1,x0+1),z1=Math.min(h-1,z0+1),fx=u-x0,fz=v-z0;
   const a=elevationPixels[z0*w+x0],b=elevationPixels[z0*w+x1],c=elevationPixels[z1*w+x0],d=elevationPixels[z1*w+x1],raw=(a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
  // Keep the original shoreline mask, but soften land elevations with a small
  // Gaussian neighborhood. This removes sharp DEM pixel spikes without
@@ -86,7 +86,7 @@ function moistureAt(x,z){return fbm(x*.018+120,z*.018-50)*.62+fbm(x*.045+41,z*.0
 function biomeColor(x,z,h){if(h<=.001)return new THREE.Color(0x477f91);const meters=h/(.001485*1.6);const m=moistureAt(x,z);const beach=new THREE.Color(0xb9ad88),grass=new THREE.Color(0x78966a),wet=new THREE.Color(0x668766),pine=new THREE.Color(0x426b4c),upland=new THREE.Color(0x899b68);let color=grass.clone();color.lerp(wet,smooth(.48,.72,m)*.42);color.lerp(pine,smooth(.58,.82,m)*.48);color.lerp(upland,smooth(8,22,meters)*.32);if(meters<.55)color.lerp(beach,1-smooth(.12,.55,meters));return color}
 function clearGroup(g){while(g.children.length){let o=g.children.pop();o.geometry?.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
 async function loadHydrography(){
- const width=4096,height=4096,fullWest=-78.56,fullEast=-77.52,fullSouth=33.81,fullNorth=34.67,west=fullWest,east=fullEast-(fullEast-fullWest)/3,centerLon=(west+east)/2,centerLat=(fullSouth+fullNorth)/2,south=fullSouth,north=fullSouth+(fullNorth-fullSouth)*2/3;
+ const width=4096,height=4096,fullWest=-78.56,fullEast=-77.52,fullSouth=33.81,fullNorth=34.67,west=fullWest,east=fullEast-(fullEast-fullWest)/3,centerLon=(west+east)/2,centerLat=(fullSouth+fullNorth)/2,south=fullSouth+.07,north=south+(fullNorth-fullSouth)*2/3;
  const toWorld=([lon,lat])=>[-(lon-centerLon)*111.32*Math.cos(centerLat*Math.PI/180)*WORLD/((east-west)*111.32*Math.cos(centerLat*Math.PI/180)),(lat-centerLat)*111.32*WORLD/((north-south)*111.32)];
  const toPixel=([x,z])=>[(1-(x+HALF)/WORLD)*(width-1),(1-(z+HALF)/WORLD)*(height-1)];
  const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.fillStyle="#fff";ctx.strokeStyle="#fff";ctx.lineJoin="round";ctx.lineCap="round";
