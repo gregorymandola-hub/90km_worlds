@@ -43,7 +43,7 @@ const ground=new THREE.Group();scene.add(ground);const city=new THREE.Group();sc
 const hoverName=document.createElement("div");
 hoverName.style.cssText="position:fixed;z-index:7;display:none;pointer-events:none;color:rgba(255,255,255,.92);font:600 13px system-ui,sans-serif;letter-spacing:.16em;text-shadow:0 2px 7px rgba(0,0,0,.75);white-space:nowrap;transform:translate(14px,14px);";
 document.body.appendChild(hoverName);
-const WORLD_SEED=731942;let worldHistory=[];let currentEra='Age of Exploration';let lastRecordedLevel='';let riverGuide=[];let streetSegments=[];let heightData=null,elevationPixels=null,hydroMask=null,elevationBaselineMeters=0,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,housingCapacity=0,pendingConstruction=0,food=0,foodCapacity=0,farmBuildTimer=0,shops=[],farms=[],townStructures=[],constructionSites=[],people=[],buildings=[],roads=[],docks=[],citizenMinds=[],mindCursor=0,plannerTimer=0,lastTick=0,architectureCulture=null;const keys=new Set();const waterMaterials=[];
+const WORLD_SEED=731942;let autonomousSettlements=[];let settlementRelations=[];let nextSettlementDay=180;let worldHistory=[];let currentEra='Age of Exploration';let lastRecordedLevel='';let riverGuide=[];let streetSegments=[];let heightData=null,elevationPixels=null,hydroMask=null,elevationBaselineMeters=0,seed=WORLD_SEED,selected=null,settlement=null,day=1,speed=1,paused=true,population=0,housingCapacity=0,pendingConstruction=0,food=0,foodCapacity=0,farmBuildTimer=0,shops=[],farms=[],townStructures=[],constructionSites=[],people=[],buildings=[],roads=[],docks=[],citizenMinds=[],mindCursor=0,plannerTimer=0,lastTick=0,architectureCulture=null;const keys=new Set();const waterMaterials=[];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function hash(x,z){let n=Math.sin(x*127.1+z*311.7+seed*74.7)*43758.5453;return n-Math.floor(n)}
 function noise(x,z){let ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;fx=fx*fx*(3-2*fx);fz=fz*fz*(3-2*fz);let a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz}
@@ -142,7 +142,7 @@ function makeVegetation(){
  for(const [mesh,count] of [[trunks,nt],[pines,np],[canopies,nc],[shrubs,ns]]){mesh.count=count;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();ground.add(mesh)}
  console.info("Cape Fear dense inland forests",{trees:nt,pines:np,broadleafCanopies:nc,shrubs:ns});
 }
-function makeWorld(){worldHistory=[];currentEra='Age of Exploration';lastRecordedLevel='';renderWorldHistory();clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();architectureCulture=null;selected=null;settlement=null;day=1;population=0;housingCapacity=0;pendingConstruction=0;food=0;foodCapacity=0;farmBuildTimer=0;shops=[];farms=[];townStructures=[];constructionSites=[];people=[];buildings=[];roads=[];docks=[];citizenMinds=[];mindCursor=0;plannerTimer=0;streetSegments=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const landMesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));landMesh.name='Land Surface';landMesh.userData.isLand=true;ground.add(landMesh);
+function makeWorld(){autonomousSettlements=[];settlementRelations=[];nextSettlementDay=180;worldHistory=[];currentEra='Age of Exploration';lastRecordedLevel='';renderWorldHistory();clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();architectureCulture=null;selected=null;settlement=null;day=1;population=0;housingCapacity=0;pendingConstruction=0;food=0;foodCapacity=0;farmBuildTimer=0;shops=[];farms=[];townStructures=[];constructionSites=[];people=[];buildings=[];roads=[];docks=[];citizenMinds=[];mindCursor=0;plannerTimer=0;streetSegments=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const landMesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));landMesh.name='Land Surface';landMesh.userData.isLand=true;ground.add(landMesh);
  // A lightweight collision surface keeps hover picking away from the full-resolution terrain and vegetation.
  const pickGeo=new THREE.PlaneGeometry(WORLD,WORLD,120,120);pickGeo.rotateX(-Math.PI/2);
  const pickPos=pickGeo.attributes.position;
@@ -911,6 +911,7 @@ function choosePersonGoal(p){
 function simulate(dt){
  if(!settlement||dt<=0)return;
  day+=dt;
+ simulateOtherSettlements(dt);
  const dailyFoodProduction=farms.length*.06,foodDemand=population*.00042;
  food=Math.min(foodCapacity,food+dailyFoodProduction*dt);
  food=Math.max(0,food-foodDemand*dt);
@@ -935,9 +936,86 @@ function updateHUD(){
  document.getElementById('date').textContent='DAY '+String(Math.floor(day)).padStart(3,'0')+' · YEAR '+String(Math.floor((day-1)/365)+1).padStart(2,'0');
  document.getElementById('population').textContent='POPULATION '+Math.floor(population).toLocaleString();
  document.getElementById('area').textContent='LAND 3,600 KM²';
+ if(settlement)document.getElementById('worldinfo').textContent='1500 AD · '+(autonomousSettlements.length+1)+' independent settlements · '+settlementRelations.length+' diplomatic relationships · '+Math.floor(population).toLocaleString()+' people in '+settlement.name+'.';
  if(settlement){
   document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;
   document.getElementById('settlementinfo').textContent=Math.floor(population).toLocaleString()+' residents · '+(buildings.length-1)+' homes · '+shops.length+' markets · '+farms.length+' farms · '+roads.length+' road segments · '+docks.length+' piers · '+townStructures.length+' civic and trade structures · '+citizenMinds.length+' independent minds · '+(architectureCulture?.styleName||'founding architecture')+' · generation '+(architectureCulture?.generation||1)+' · '+Math.floor(food)+' food. The town uses terrain-aware siting, connected streets, mixed-use neighborhoods and productive land.';
+ }
+}
+function createIndependentSettlement(x,z,index){
+ const names=['Greyhaven','Marlowe','Ashcombe','Dunwich','Westmere','Kingsport','Alderwick','Brackenford','Fairharbor','Wickstead','Ravensby','Thornfield'];
+ const name=names[index%names.length],group=new THREE.Group(),groundY=terrainAt(x,z);
+ const wall=new THREE.MeshStandardMaterial({color:[0x9b8260,0x8b755b,0xa28a6a][index%3],roughness:1}),roof=new THREE.MeshStandardMaterial({color:[0x514238,0x654b3a,0x49433b][index%3],roughness:1}),stone=new THREE.MeshStandardMaterial({color:0x777064,roughness:1}),road=new THREE.MeshStandardMaterial({color:0x897b65,roughness:1});
+ group.position.set(x,groundY,z);city.add(group);
+ const addHouse=(ox,oz,size,style)=>{
+  const h=size*(.42+(style%3)*.07),w=size*(.82+(style%2)*.2),d=size*.78;
+  addPart(group,new THREE.BoxGeometry(w,h,d),wall,ox,h/2,oz);
+  addPart(group,new THREE.ConeGeometry(size*.72,h*.62,4),roof,ox,h+h*.25,oz,0,Math.PI/4,0);
+  addPart(group,new THREE.BoxGeometry(w*.16,h*.45,.0015),stone,ox,h*.42,oz+d/2+.001);
+ };
+ addPart(group,new THREE.BoxGeometry(.11,.003,.11),stone,0,.002,0);
+ addPart(group,new THREE.BoxGeometry(.075,.032,.065),wall,0,.019,0);
+ addPart(group,new THREE.ConeGeometry(.062,.032,4),roof,0,.052,0,0,Math.PI/4,0);
+ addPart(group,new THREE.BoxGeometry(.009,.038,.009),wall,0,.055,-.036);
+ addPart(group,new THREE.ConeGeometry(.012,.018,4),roof,0,.083,-.036,0,Math.PI/4,0);
+ for(const [ox,oz] of [[-.13,-.08],[.13,-.08],[-.14,.1],[.14,.1],[0,.19]])addHouse(ox,oz,.052,Math.floor(hash(index+ox*10,oz*10)*5));
+ for(const [ox,oz,dx,dz] of [[-.08,.0,.08,0],[0,.0,.0,.13],[.08,0,.08,.08]]){
+  const length=Math.hypot(dx, dz),mesh=new THREE.Mesh(new THREE.BoxGeometry(.009,.0015,length+.012),road);
+  mesh.position.set(ox,.002,oz);mesh.rotation.y=Math.atan2(dx,dz);group.add(mesh);
+ }
+ const label=document.createElement('div');label.className='settlement-label';label.textContent=name;
+ label.style.cssText='position:fixed;z-index:2;pointer-events:none;padding:4px 8px;border:1px solid #718574;border-radius:6px;background:#101b1bdc;color:#edf3ee;font:600 11px system-ui;white-space:nowrap;display:none';
+ document.body.appendChild(label);
+ const record={id:index,name,x,z,group,label,population:18+Math.floor(hash(index,seed)*14),level:'Hamlet',founded:day,wealth:8+Math.floor(hash(index+9,seed)*12),culture:['Riverfolk','Coastal','Woodland','Highland'][index%4],nextDecision:day+90+index*30};
+ autonomousSettlements.push(record);return record;
+}
+function findIndependentSite(index){
+ for(let i=0;i<900;i++){
+  const angle=(i+index*37)*2.399963229728653,r=5.5+Math.sqrt(i)*.19;
+  const x=clamp(Math.cos(angle)*r,-HALF+.5,HALF-.5),z=clamp(Math.sin(angle)*r,-HALF+.5,HALF-.5);
+  if(!isBuildableLand(x,z)||terrainAt(x,z)<.004)continue;
+  const tooClose=autonomousSettlements.some(t=>Math.hypot(t.x-x,t.z-z)<7)||Math.hypot(settlement.x-x,settlement.z-z)<7;
+  if(!tooClose)return {x,z};
+ }
+ return null;
+}
+function updateSettlementRelations(){
+ const communities=[{...settlement,population,name:settlement.name,id:-1},...autonomousSettlements];
+ for(let i=0;i<communities.length;i++)for(let j=i+1;j<communities.length;j++){
+  const a=communities[i],b=communities[j],distance=Math.hypot(a.x-b.x,a.z-b.z);
+  let relation=distance<11?'Rivals':distance<22?'Trade partners':'Distant';
+  const existing=settlementRelations.find(r=>r.a===a.id&&r.b===b.id);
+  if(!existing){settlementRelations.push({a:a.id,b:b.id,nameA:a.name,nameB:b.name,relation,distance});recordWorldEvent(relation==='Rivals'?a.name+' and '+b.name+' began competing for nearby land.':relation==='Trade partners'?a.name+' and '+b.name+' opened trade between their communities.':a.name+' and '+b.name+' became aware of one another.');}
+  else if(existing.relation!==relation){existing.relation=relation;existing.distance=distance;recordWorldEvent(a.name+' and '+b.name+' changed relations: '+relation.toLowerCase()+'.');}
+ }
+}
+function simulateOtherSettlements(dt){
+ if(!settlement)return;
+ if(day>=nextSettlementDay&&autonomousSettlements.length<4){
+  const site=findIndependentSite(autonomousSettlements.length);
+  if(site){const town=createIndependentSettlement(site.x,site.z,autonomousSettlements.length);recordWorldEvent(town.name+' founded an independent settlement.');updateSettlementRelations();}
+  nextSettlementDay=day+260+autonomousSettlements.length*110;
+ }
+ for(const town of autonomousSettlements){
+  const growth=town.population*(town.wealth>5?.000018:.000009)*dt;
+  town.population+=growth;town.wealth=Math.max(0,town.wealth+dt*.0008);
+  town.level=town.population>=500?'Town':town.population>=120?'Village':'Hamlet';
+  if(day>=town.nextDecision){
+   town.nextDecision=day+120+hash(town.id,Math.floor(day))*120;
+   const roll=hash(town.id+Math.floor(day),seed);
+   if(roll>.72){town.wealth+=3;recordWorldEvent(town.name+' expanded its local market.');}
+   else if(roll<.16){town.population=Math.max(12,town.population*.97);recordWorldEvent(town.name+' suffered a difficult season.');}
+  }
+ }
+ if(settlementRelations.length&&Math.floor(day/365)!==Math.floor((day-dt)/365))updateSettlementRelations();
+}
+function updateIndependentLabels(){
+ const vector=new THREE.Vector3();
+ for(const town of autonomousSettlements){
+  vector.set(town.x,terrainAt(town.x,town.z)+.15,town.z).project(camera);
+  const visible=vector.z<1&&vector.z>-1&&Math.abs(vector.x)<1.2&&Math.abs(vector.y)<1.2;
+  town.label.style.display=visible?'block':'none';
+  if(visible){town.label.style.left=((vector.x*.5+.5)*innerWidth)+'px';town.label.style.top=((-vector.y*.5+.5)*innerHeight)+'px';}
  }
 }
 function recordWorldEvent(message){const year=1500+Math.floor((day-1)/365);worldHistory.unshift({year,message});worldHistory=worldHistory.slice(0,8);renderWorldHistory();}
@@ -949,7 +1027,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{renderer.domElement.focus
 const mobilePanelsButton=document.getElementById('mobilePanels');mobilePanelsButton?.addEventListener('click',()=>{const open=document.body.classList.toggle('mobile-panels');mobilePanelsButton.textContent=open?'Hide panels':'Show panels';mobilePanelsButton.setAttribute('aria-expanded',String(open))});
 window.__startWorld=async()=>{const button=document.getElementById('loadHome'),status=document.getElementById('loadStatus'),loading=document.getElementById('regionLoading');button.disabled=true;button.textContent='Loading…';if(status)status.textContent='';document.getElementById('locationScreen').style.display='none';loading.style.display='flex';try{await loadElevationGrid();makeWorld();renderer.domElement.style.visibility='visible';document.getElementById('worldinfo').textContent='1500 AD · Cape Fear terrain loaded from the original USGS 3DEP elevation tiles.';await loadHydrography();await makeRivers();makeInlandWater();buildHoverBoundaries();loading.style.display='none';}catch(error){console.error('Cape Fear terrain load failed:',error);const message=error?.message||String(error);loading.style.display='none';document.getElementById('locationScreen').style.display='flex';if(status)status.textContent='Could not load terrain: '+message;toast('Terrain load failed: '+message);button.disabled=false;button.textContent='Try Loading Again'}};
 renderer.domElement.style.visibility='hidden';
-function animate(t){requestAnimationFrame(animate);const dt=Math.min((t-lastTick)/1000,.1);lastTick=t;for(const m of waterMaterials)if(m.userData.waterShader)m.userData.waterShader.uniforms.uWaterTime.value=t*.001;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();renderer.render(scene,camera)}
+function animate(t){requestAnimationFrame(animate);const dt=Math.min((t-lastTick)/1000,.1);lastTick=t;for(const m of waterMaterials)if(m.userData.waterShader)m.userData.waterShader.uniforms.uWaterTime.value=t*.001;if(!paused)simulate(dt*speed*5);moveCamera(dt);controls.update();updateIndependentLabels();renderer.render(scene,camera)}
 requestAnimationFrame(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
 <script>
