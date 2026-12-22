@@ -122,47 +122,80 @@ async function loadHydrography(){
  }catch(err){hydroMask=null;console.error("USGS filled hydrography load failed",err);toast("USGS water data unavailable: "+(err.message||"network error"))}
 }
 function makeVegetation(){
- // Richer coastal plain vegetation: varied native-looking canopy silhouettes,
- // denser pine/broadleaf stands, and understory shrubs across the smaller 60 km map.
- const TREE_CAP=65000,SHRUB_CAP=18000;
- const trunkGeo=new THREE.CylinderGeometry(.00065,.001,1,6),pineGeo=new THREE.ConeGeometry(1,1,8),canopyGeo=new THREE.IcosahedronGeometry(1,2),shrubGeo=new THREE.IcosahedronGeometry(1,1);
- const trunkMat=new THREE.MeshStandardMaterial({color:0x594532,roughness:1}),pineMat=new THREE.MeshStandardMaterial({color:0x365b3d,roughness:1}),leafMat=new THREE.MeshStandardMaterial({color:0x4c7547,roughness:1}),shrubMat=new THREE.MeshStandardMaterial({color:0x587b48,roughness:1});
- const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,TREE_CAP),pines=new THREE.InstancedMesh(pineGeo,pineMat,TREE_CAP),canopies=new THREE.InstancedMesh(canopyGeo,leafMat,TREE_CAP),shrubs=new THREE.InstancedMesh(shrubGeo,shrubMat,SHRUB_CAP);
+ // Broad, dense inland forests. The coast gets a narrow, sparse transition
+ // rather than receiving the majority of the tree population.
+ const TREE_CAP=180000,SHRUB_CAP=65000;
+ const trunkGeo=new THREE.CylinderGeometry(.0008,.00125,1,7);
+ const pineGeo=new THREE.ConeGeometry(1,1,9);
+ const canopyGeo=new THREE.IcosahedronGeometry(1,2);
+ const shrubGeo=new THREE.IcosahedronGeometry(1,1);
+ const trunkMat=new THREE.MeshStandardMaterial({color:0x594532,roughness:1});
+ const pineMat=new THREE.MeshStandardMaterial({color:0x365b3d,roughness:1});
+ const leafMat=new THREE.MeshStandardMaterial({color:0x4c7547,roughness:1});
+ const shrubMat=new THREE.MeshStandardMaterial({color:0x587b48,roughness:1});
+ const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,TREE_CAP);
+ const pines=new THREE.InstancedMesh(pineGeo,pineMat,TREE_CAP);
+ const canopies=new THREE.InstancedMesh(canopyGeo,leafMat,TREE_CAP);
+ const shrubs=new THREE.InstancedMesh(shrubGeo,shrubMat,SHRUB_CAP);
  const dummy=new THREE.Object3D();let nt=0,np=0,nc=0,ns=0;
  const forest=(x,z)=>{
-  const broad=fbm(x*.075+13,z*.075-7),patch=noise(x*.22+41,z*.22+19),detail=noise(x*.72-8,z*.72+27);
-  const westBias=x>0?smooth(-8,12,x)*.32:0;
-  return clamp(broad*.34+patch*.27+detail*.12+moistureAt(x,z)*.27+westBias,0,1);
+  const broad=fbm(x*.055+13,z*.055-7),patch=noise(x*.16+41,z*.16+19),detail=noise(x*.53-8,z*.53+27);
+  return clamp(broad*.43+patch*.31+detail*.12+moistureAt(x,z)*.14,0,1);
  };
- // Sample the full inland region. Low, exposed coastal/barrier-island ground is
- // intentionally excluded; the western half receives a much denser forest.
- const cells=340,cell=WORLD/cells;
- for(let ix=0;ix<cells&&nt<TREE_CAP;ix++)for(let iz=0;iz<cells&&nt<TREE_CAP;iz++){
+ // A 440 x 440 sampling lattice spreads trees over the whole inland plain.
+ // Iterating north-to-south avoids filling one side first if the cap is reached.
+ const cells=440,cell=WORLD/cells;
+ for(let iz=0;iz<cells&&nt<TREE_CAP;iz++)for(let ix=0;ix<cells&&nt<TREE_CAP;ix++){
   const gx=-HALF+(ix+.5)*cell,gz=-HALF+(iz+.5)*cell;
-  const x=gx+(hash(ix*7.1,iz*3.7)-.5)*cell*.8,z=gz+(hash(ix*2.9,iz*8.3)-.5)*cell*.8;
-  const f=forest(x,z),west=x>0.5;
-  const threshold=west?.27:.40;
-  if(f<threshold||hash(ix*11.3,iz*13.7)>(west?.97:.84))continue;
-  const clearing=noise(x*1.35+91,z*1.35-37);
-  if(clearing<(west?.07:.16))continue;
+  const x=gx+(hash(ix*7.1,iz*3.7)-.5)*cell*.9;
+  const z=gz+(hash(ix*2.9,iz*8.3)-.5)*cell*.9;
   const h=terrainAt(x,z);
-  // Keep trees off beaches, tidal flats, and the narrow barrier islands.
   if(h<.0018||h>.055)continue;
-  const count=(west?2:1)+(f>(west?.52:.61)?1:0)+(west&&f>.70&&hash(ix*53,iz*17)>.38?1:0);
+  // The coast is along the northern edge; keep a light fringe there and
+  // build the thickest woodland several kilometres inland.
+  const inland=coastZ(x)-z;
+  if(inland<1.8)continue;
+  const coastFactor=smooth(2.0,8.0,inland);
+  const f=forest(x,z);
+  const density=coastFactor*(.42+f*.95);
+  if(hash(ix*11.3,iz*13.7)>density)continue;
+  const clearing=noise(x*.92+91,z*.92-37);
+  if(clearing<.045+(1-coastFactor)*.22)continue;
+  const count=2+(f>.43?1:0)+(f>.66&&hash(ix*53,iz*17)>.25?1:0);
   for(let k=0;k<count&&nt<TREE_CAP;k++){
-   const tx=x+(hash(ix*17+k*3.1,iz*29+k*7.7)-.5)*cell*.82,tz=z+(hash(ix*23+k*5.3,iz*41+k*2.9)-.5)*cell*.82;
-   const th=terrainAt(tx,tz);if(th<.0018||th>.055)continue;
-   const pine=moistureAt(tx,tz)<.48||hash(ix*19+k,iz*23)>.62;
-   const treeH=(pine?.010:.009)+hash(ix*5.3+k,iz*9.1)*.013,rad=treeH*(pine?.29:.36),rot=hash(ix*17+k,iz*29)*Math.PI*2;
-   dummy.position.set(tx,th+treeH*.38,tz);dummy.rotation.set(0,rot,0);dummy.scale.set(treeH*.075,treeH*.76,treeH*.075);dummy.updateMatrix();trunks.setMatrixAt(nt,dummy.matrix);
-   if(pine){dummy.position.set(tx,th+treeH*.76,tz);dummy.scale.set(rad,treeH*.72,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();pines.setMatrixAt(np++,dummy.matrix)}
-   else{dummy.position.set(tx,th+treeH*.72,tz);dummy.scale.set(rad,treeH*.46,rad);dummy.rotation.set(0,rot,0);dummy.updateMatrix();canopies.setMatrixAt(nc++,dummy.matrix)}
+   const tx=x+(hash(ix*17+k*3.1,iz*29+k*7.7)-.5)*cell*1.35;
+   const tz=z+(hash(ix*23+k*5.3,iz*41+k*2.9)-.5)*cell*1.35;
+   const th=terrainAt(tx,tz),localInland=coastZ(tx)-tz;
+   if(th<.0018||th>.055||localInland<1.6)continue;
+   const pine=moistureAt(tx,tz)<.49||hash(ix*19+k,iz*23)>.58;
+   const treeH=(pine?.012:.011)+hash(ix*5.3+k,iz*9.1)*.016;
+   const rad=treeH*(pine?.32:.43),rot=hash(ix*17+k,iz*29)*Math.PI*2;
+   dummy.position.set(tx,th+treeH*.38,tz);
+   dummy.rotation.set(0,rot,0);
+   dummy.scale.set(treeH*.085,treeH*.78,treeH*.085);
+   dummy.updateMatrix();trunks.setMatrixAt(nt,dummy.matrix);
+   if(pine){
+    dummy.position.set(tx,th+treeH*.77,tz);
+    dummy.scale.set(rad,treeH*.76,rad);
+    dummy.rotation.set(0,rot,0);dummy.updateMatrix();pines.setMatrixAt(np++,dummy.matrix);
+   }else{
+    dummy.position.set(tx,th+treeH*.72,tz);
+    dummy.scale.set(rad,treeH*.52,rad);
+    dummy.rotation.set(0,rot,0);dummy.updateMatrix();canopies.setMatrixAt(nc++,dummy.matrix);
+   }
    nt++;
-   if(ns<SHRUB_CAP&&hash(ix*31.7+k,iz*41.9)<.14){const sh=treeH*(.2+hash(ix*2+k,iz*3)*.12);dummy.position.set(tx+.025,th+sh*.45,tz-.02);dummy.scale.set(sh,sh*.7,sh);dummy.rotation.set(0,rot,0);dummy.updateMatrix();shrubs.setMatrixAt(ns++,dummy.matrix)}
+   if(ns<SHRUB_CAP&&hash(ix*31.7+k,iz*41.9)<.24){
+    const sh=treeH*(.22+hash(ix*2+k,iz*3)*.16);
+    dummy.position.set(tx+.025,th+sh*.45,tz-.02);
+    dummy.scale.set(sh,sh*.72,sh);dummy.rotation.set(0,rot,0);
+    dummy.updateMatrix();shrubs.setMatrixAt(ns++,dummy.matrix);
+   }
   }
  }
- for(const [mesh,count] of [[trunks,nt],[pines,np],[canopies,nc],[shrubs,ns]]){mesh.count=count;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();ground.add(mesh)}
- console.info("Cape Fear dense inland forests",{trees:nt,pines:np,broadleafCanopies:nc,shrubs:ns});
+ for(const [mesh,count] of [[trunks,nt],[pines,np],[canopies,nc],[shrubs,ns]]){
+  mesh.count=count;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();ground.add(mesh);
+ }
+ console.info("Cape Fear inland forest generation",{trees:nt,pines:np,broadleafCanopies:nc,shrubs:ns});
 }
 function makeWorld(){autonomousSettlements=[];settlementRelations=[];nextSettlementDay=180;worldHistory=[];currentEra='Age of Exploration';lastRecordedLevel='';renderWorldHistory();clearGroup(ground);clearGroup(city);clearGroup(overlay);seed=WORLD_SEED;buildRiverGuide();architectureCulture=null;selected=null;settlement=null;day=1;population=0;housingCapacity=0;pendingConstruction=0;food=0;foodCapacity=0;farmBuildTimer=0;shops=[];farms=[];townStructures=[];constructionSites=[];people=[];buildings=[];roads=[];docks=[];citizenMinds=[];mindCursor=0;plannerTimer=0;streetSegments=[];heightData=new Float32Array((SEG+1)*(SEG+1));const geo=new THREE.PlaneGeometry(WORLD,WORLD,SEG,SEG);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),h=terrainAt(x,z);heightData[i]=h;pos.setY(i,h);const color=biomeColor(x,z,h);colors.push(color.r,color.g,color.b)}geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const landMesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));landMesh.name='Land Surface';landMesh.userData.isLand=true;ground.add(landMesh);
  // A lightweight collision surface keeps hover picking away from the full-resolution terrain and vegetation.
