@@ -507,23 +507,39 @@ function thinkForCitizens(dt){
   }
  }
 }
-function findOpenLand(minRadius=.12,maxRadius=2.2,attempts=90){
+function distanceToRoad(x,z){
+ let best=Infinity;
+ for(const r of streetSegments){const dx=r.x2-r.x1,dz=r.z2-r.z1,l2=dx*dx+dz*dz||1,t=clamp(((x-r.x1)*dx+(z-r.z1)*dz)/l2,0,1);best=Math.min(best,Math.hypot(x-(r.x1+dx*t),z-(r.z1+dz*t)))}
+ return best;
+}
+function distanceToWater(x,z){
+ let best=Infinity;
+ for(let a=0;a<32;a++){const angle=a*Math.PI/16;for(let r=.04;r<=.64;r+=.04){const px=x+Math.cos(angle)*r,pz=z+Math.sin(angle)*r;if(terrainAt(px,pz)<=.001||isMappedWater(px,pz)){best=Math.min(best,r);break}}}
+ return best;
+}
+function siteSuitability(x,z,use){
+ if(!isBuildableLand(x,z))return -Infinity;
+ const h=terrainAt(x,z),slope=Math.max(Math.abs(terrainAt(x+.025,z)-terrainAt(x-.025,z)),Math.abs(terrainAt(x,z+.025)-terrainAt(x,z-.025)))/.05;
+ const center=Math.hypot(x-settlement.x,z-settlement.z),road=distanceToRoad(x,z),water=distanceToWater(x,z);
+ const occupied=buildings.some(b=>Math.hypot(b.position.x-x,b.position.z-z)<.055)||shops.some(b=>Math.hypot(b.position.x-x,b.position.z-z)<.06)||farms.some(b=>Math.hypot(b.position.x-x,b.position.z-z)<.12)||constructionSites.some(b=>Math.hypot(b.x-x,b.z-z)<.06);
+ if(occupied)return -Infinity;
+ const flat=1-clamp(slope/.035,0,1),roadAccess=1-clamp(road/.32,0,1),waterAccess=1-clamp(water/.55,0,1);
+ if(use==='farm'){const floodSafe=clamp((h-.002)/.025,0,1);return flat*.42+waterAccess*.22+floodSafe*.18+(1-clamp(center/2.8,0,1))*.18}
+ if(use==='shop')return roadAccess*.42+(1-clamp(center/1.25,0,1))*.38+flat*.12+waterAccess*.08;
+ const marketDistance=shops.length?Math.min(...shops.map(b=>Math.hypot(b.position.x-x,b.position.z-z))):center;
+ return roadAccess*.34+(1-clamp(center/2.4,0,1))*.22+(1-clamp(marketDistance/.8,0,1))*.24+flat*.16+waterAccess*.04;
+}
+function findOpenLand(minRadius=.12,maxRadius=2.2,attempts=90,use='housing'){
  if(!settlement)return null;
+ let best=null,bestScore=-Infinity;
  for(let i=0;i<attempts;i++){
-  const a=(i*2.399963229728653)+hash(i+buildings.length,Math.floor(day))*1.1;
-  const r=minRadius+(maxRadius-minRadius)*Math.sqrt(hash(i*7+shops.length,buildings.length+farms.length));
-  const x=settlement.x+Math.cos(a)*r,z=settlement.z+Math.sin(a)*r;
-  if(!isBuildableLand(x,z))continue;
-  const occupied=buildings.some(b=>Math.hypot(b.position.x-x,b.position.z-z)<.055)||
-   shops.some(b=>Math.hypot(b.position.x-x,b.position.z-z)<.06)||
-   farms.some(b=>Math.hypot(b.position.x-x,b.position.z-z)<.12)||
-   constructionSites.some(b=>Math.hypot(b.x-x,b.z-z)<.06);
-  if(!occupied)return {x,z};
+  const a=i*2.399963229728653+hash(i+buildings.length,Math.floor(day))*1.1,r=minRadius+(maxRadius-minRadius)*Math.sqrt(hash(i*7+shops.length,buildings.length+farms.length)),x=settlement.x+Math.cos(a)*r,z=settlement.z+Math.sin(a)*r,score=siteSuitability(x,z,use);
+  if(score>bestScore){bestScore=score;best={x,z}}
  }
- return null;
+ return bestScore>.18?best:null;
 }
 function extendRoadNetwork(){
- if(!settlement||!streetSegments.length||streetSegments.length>=22)return false;
+ if(!settlement||!streetSegments.length||streetSegments.length>=Math.min(140,30+Math.floor(population/18)))return false;
  // Grow a compact, connected street plan. Never scatter roads randomly across the map.
  const candidates=streetSegments
   .map(seg=>({seg,score:Math.hypot((seg.x1+seg.x2)*.5-settlement.x,(seg.z1+seg.z2)*.5-settlement.z)}))
@@ -541,7 +557,7 @@ function extendRoadNetwork(){
  };
  for(let attempt=0;attempt<Math.min(10,candidates.length);attempt++){
   const parent=candidates[attempt].seg;
-  const t=.68+hash(attempt+Math.floor(day/90),seed)*.22;
+  const t=.58+hash(attempt+Math.floor(day/90),seed)*.34;
   const x=parent.x1+(parent.x2-parent.x1)*t,z=parent.z1+(parent.z2-parent.z1)*t;
   const outwardX=x-settlement.x,outwardZ=z-settlement.z,outLen=Math.hypot(outwardX,outwardZ)||1;
   const outward=Math.atan2(outwardX/outLen,outwardZ/outLen);
@@ -550,7 +566,7 @@ function extendRoadNetwork(){
   // Branch away from the settlement edge, but keep a street-like angle to its parent.
   const base=parentAngle+side*(.72+hash(attempt+7,seed)*.28);
   for(const bend of [0,-.16,.16,-.3,.3]){
-   const angle=base+bend,reach=.18+Math.min(.18,streetSegments.length*.006);
+   const angle=base+bend,reach=.18+Math.min(.24,streetSegments.length*.004);
    const ex=x+Math.sin(angle)*reach,ez=z+Math.cos(angle)*reach;
    if(!isBuildableLand(ex,ez))continue;
    let valid=true;
@@ -633,12 +649,12 @@ function runCityPlanner(){
  const dockNeeded=docks.length<Math.max(1,Math.floor(population/280));
  // The town expands streets only when it needs frontage for a building.
  if(farmsNeeded){
-  const p=findOpenLand(.42,1.15+Math.min(.85,population/900),180);
+  const p=findOpenLand(.42,1.15+Math.min(.85,population/900),220,'farm');
   if(p&&makeFarm(p.x,p.z,.18)){food=Math.min(foodCapacity,food+10);toast('The settlement planned new farmland')}
  }else if(homesNeeded){
   addBuilding(false);
  }else if(shopsNeeded){
-  const p=findOpenLand(.08,.72+Math.min(.35,population/1400),140);if(p){makeShop(p.x,p.z,.016);toast('A new market opened')}
+  const p=findOpenLand(.08,.72+Math.min(.35,population/1400),180,'shop');if(p){makeShop(p.x,p.z,.016);toast('A new market opened')}
  }else if(dockNeeded){
   addAutonomousDock();
  }
@@ -690,7 +706,7 @@ function updateHUD(){
  document.getElementById('area').textContent='LAND 3,600 KM²';
  if(settlement){
   document.getElementById('selection').textContent=settlement.name+' · '+settlement.level;
-  document.getElementById('settlementinfo').textContent=Math.floor(population).toLocaleString()+' residents · '+(buildings.length-1)+' homes · '+shops.length+' markets · '+farms.length+' farms · '+roads.length+' road segments · '+docks.length+' piers · '+citizenMinds.length+' independent minds · '+Math.floor(food)+' food. The town plans, builds, trades and expands on its own.';
+  document.getElementById('settlementinfo').textContent=Math.floor(population).toLocaleString()+' residents · '+(buildings.length-1)+' homes · '+shops.length+' markets · '+farms.length+' farms · '+roads.length+' road segments · '+docks.length+' piers · '+citizenMinds.length+' independent minds · '+Math.floor(food)+' food. The town uses terrain-aware siting, connected streets, mixed-use neighborhoods and productive land.';
  }
 }
 function toast(s){const el=document.getElementById('toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
