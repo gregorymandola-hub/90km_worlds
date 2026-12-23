@@ -83,7 +83,7 @@ function fastTerrainAt(x,z){
  // Sample the already-smoothed render height grid with bilinear interpolation.
  // Vegetation and water need the visible surface height, not a fresh 5x5 DEM median.
  if(!heightData||heightData.length!==(SEG+1)*(SEG+1))return terrainAt(x,z);
- const gx=clamp((x+HALF)/WORLD*SEG,0,SEG),gz=clamp((z+HALF)/WORLD*SEG,0,SEG);
+ const gx=clamp((x+HALF)/WORLD*SEG,0,SEG),gz=clamp((HALF-z)/WORLD*SEG,0,SEG);
  const x0=Math.floor(gx),z0=Math.floor(gz),x1=Math.min(SEG,x0+1),z1=Math.min(SEG,z0+1),fx=gx-x0,fz=gz-z0;
  const a=heightData[z0*(SEG+1)+x0],b=heightData[z0*(SEG+1)+x1],c=heightData[z1*(SEG+1)+x0],d=heightData[z1*(SEG+1)+x1];
  return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
