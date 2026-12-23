@@ -240,11 +240,14 @@ function createTidalWaterMaterial(){
   baseCompile(shader,renderer);
   shader.uniforms.uTideSurface={value:60*.001485*5};
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float aTerrainHeight;\nvarying float vTerrainHeight;\nuniform float uTideSurface;');
-  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTerrainHeight=aTerrainHeight;\ntransformed.y=uTideSurface;');
+  // createWaterMaterial has already expanded begin_vertex, so inject after its world-position assignment.
+  const worldLine='vWaterWorld=(modelMatrix*vec4(transformed,1.0)).xyz;';
+  if(!shader.vertexShader.includes(worldLine))throw new Error('Tidal water shader could not find world-position insertion point');
+  shader.vertexShader=shader.vertexShader.replace(worldLine,worldLine+'\nvTerrainHeight=aTerrainHeight;\ntransformed.y=uTideSurface;');
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vTerrainHeight;\nuniform float uTideSurface;');
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','if(vTerrainHeight>uTideSurface+0.0005)discard;\n#include <color_fragment>');
  };
- material.customProgramCacheKey=()=> 'tidal-water-v1';
+ material.customProgramCacheKey=()=> 'tidal-water-v2';
  return material;
 }
 function makeInlandWater(){if(!hydroMask)return;const water=[],cell=.04,w=4096,h=4096;for(let x=-HALF;x<HALF;x+=cell)for(let z=-HALF;z<HALF;z+=cell){const wx=x+cell/2,wz=z+cell/2,px=Math.round((1-(wx+HALF)/WORLD)*(w-1)),pz=Math.round((1-(wz+HALF)/WORLD)*(h-1));if(hydroMask[pz*w+px]){const y1=Math.max(.008,terrainAt(x,z)+.008),y2=Math.max(.008,terrainAt(x+cell,z)+.008),y3=Math.max(.008,terrainAt(x+cell,z+cell)+.008),y4=Math.max(.008,terrainAt(x,z+cell)+.008);water.push(x,y1,z,x+cell,y2,z,x+cell,y3,z+cell,x,y1,z,x+cell,y3,z+cell,x,y4,z+cell)}}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(water,3));wg.computeVertexNormals();const inland=new THREE.Mesh(wg,createWaterMaterial(0x397f83,.32));inland.userData.isWater=true;ground.add(inland)}
