@@ -210,9 +210,9 @@ function createWaterMaterial(color,roughness=.28){
  const material=new THREE.MeshPhysicalMaterial({color,roughness,metalness:0,clearcoat:.34,clearcoatRoughness:.24,ior:1.333,transparent:false,vertexColors:true,side:THREE.DoubleSide});
  material.onBeforeCompile=shader=>{
   shader.uniforms.uWaterTime={value:0};
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nvarying vec3 vWaterWorld;');
-  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\nvWaterWorld=(modelMatrix*vec4(transformed,1.0)).xyz;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\\nuniform float uWaterTime;\\nvarying vec3 vWaterWorld;');
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWaterWorld;');
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWaterWorld=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float uWaterTime;\nvarying vec3 vWaterWorld;');
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float longWave=sin(vWaterWorld.x*.72+vWaterWorld.z*.31+uWaterTime*.24);
    float crossWave=sin(vWaterWorld.z*1.08-vWaterWorld.x*.38-uWaterTime*.19);
