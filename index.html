@@ -237,7 +237,7 @@ function createWaterMaterial(color,roughness=.28){
 function makeInlandWater(){if(!hydroMask)return;const water=[],cell=.04,w=4096,h=4096;for(let x=-HALF;x<HALF;x+=cell)for(let z=-HALF;z<HALF;z+=cell){const wx=x+cell/2,wz=z+cell/2,px=Math.round((1-(wx+HALF)/WORLD)*(w-1)),pz=Math.round((1-(wz+HALF)/WORLD)*(h-1));if(hydroMask[pz*w+px]){const y1=Math.max(.008,terrainAt(x,z)+.008),y2=Math.max(.008,terrainAt(x+cell,z)+.008),y3=Math.max(.008,terrainAt(x+cell,z+cell)+.008),y4=Math.max(.008,terrainAt(x,z+cell)+.008);water.push(x,y1,z,x+cell,y2,z,x+cell,y3,z+cell,x,y1,z,x+cell,y3,z+cell,x,y4,z+cell)}}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(water,3));wg.computeVertexNormals();const inland=new THREE.Mesh(wg,createWaterMaterial(0x397f83,.32));inland.userData.isWater=true;ground.add(inland)}
 function makeWater(){
  const step=.06,cols=Math.ceil(WORLD/step),rows=cols,count=cols*rows;
- const lowMeters=60,highMeters=100,lowY=lowMeters*.001485*5,highY=highMeters*.001485*5;
+ const lowMeters=0,highMeters=10,lowY=lowMeters*.001485*5,highY=highMeters*.001485*5;
  const heights=new Float32Array(count),wet=new Uint8Array(count),queue=new Uint32Array(count);let head=0,tail=0;
  for(let ix=0;ix<cols;ix++)for(let iz=0;iz<rows;iz++){const id=ix*rows+iz,x=-HALF+(ix+.5)*step,z=-HALF+(iz+.5)*step,h=fastTerrainAt(x,z);heights[id]=h;if(h<=.001){wet[id]=1;queue[tail++]=id}}
  for(let ix=0;ix<cols;ix++)for(const iz of [0,rows-1]){const id=ix*rows+iz;if(!wet[id]&&heights[id]<=highY){wet[id]=1;queue[tail++]=id}}
