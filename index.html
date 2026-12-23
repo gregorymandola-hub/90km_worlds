@@ -83,7 +83,7 @@ function fastTerrainAt(x,z){
  // Sample the already-smoothed render height grid with bilinear interpolation.
  // Vegetation and water need the visible surface height, not a fresh 5x5 DEM median.
  if(!heightData||heightData.length!==(SEG+1)*(SEG+1))return terrainAt(x,z);
- const gx=clamp((x+HALF)/WORLD*SEG,0,SEG),gz=clamp((HALF-z)/WORLD*SEG,0,SEG);
+ const gx=clamp((x+HALF)/WORLD*SEG,0,SEG),gz=clamp((z+HALF)/WORLD*SEG,0,SEG);
  const x0=Math.floor(gx),z0=Math.floor(gz),x1=Math.min(SEG,x0+1),z1=Math.min(SEG,z0+1),fx=gx-x0,fz=gz-z0;
  const a=heightData[z0*(SEG+1)+x0],b=heightData[z0*(SEG+1)+x1],c=heightData[z1*(SEG+1)+x0],d=heightData[z1*(SEG+1)+x1];
  return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
@@ -130,7 +130,7 @@ async function loadHydrography(){
 function makeVegetation(){
  // North Carolina coastal-plain forests extend across inland uplands, not just
  // wet ground. Water proximity is deliberately NOT used as a tree-placement rule.
- const TREE_CAP=300000,SHRUB_CAP=70000;
+ const TREE_CAP=420000,SHRUB_CAP=85000;
  const trunkGeo=new THREE.CylinderGeometry(.0009,.00135,1,7);
  const pineGeo=new THREE.ConeGeometry(1,1,9);
  const canopyGeo=new THREE.IcosahedronGeometry(1,2);
@@ -381,7 +381,7 @@ function updateHover(ev){
  });
 }
 renderer.domElement.addEventListener("pointermove",updateHover,{passive:true});
-function pickGround(ev){const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(ground.children,true);if(!hits.length)return;if(hits[0].object.userData.isWater){toast('Choose land rather than open water');return}const p=hits[0].point;if(terrainAt(p.x,p.z)<=0){toast('Choose land rather than open water');return}selected={x:clamp(p.x,-29,29),z:clamp(p.z,-29,29),y:terrainAt(p.x,p.z)};showMarker();document.getElementById('hint').style.display='none';document.getElementById('found').disabled=!!settlement;let nearbyWater=0;for(let a=-3;a<=3;a+=1)for(let b=-3;b<=3;b+=1)if(terrainAt(p.x+a,p.z+b)<.2)nearbyWater++;const grade=selected.y>12?'Steep mountain terrain':selected.y>7?'Highland terrain':selected.y<.8?'Coastal or river lowland':'Open inland terrain';document.getElementById('selection').textContent=grade+' · '+selected.x.toFixed(1)+' km, '+selected.z.toFixed(1)+' km';document.getElementById('settlementinfo').textContent=(nearbyWater>7?'Good water access. ':'')+(selected.y>9?'Building here will be difficult. ':'')+'Found your first settlement at this location.'}
+function pickGround(ev){const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);if(!hoverPickMesh)return;const hits=ray.intersectObject(hoverPickMesh,false);if(!hits.length)return;const p=hits[0].point;if(terrainAt(p.x,p.z)<=0){toast('Choose land rather than open water');return}selected={x:clamp(p.x,-29,29),z:clamp(p.z,-29,29),y:terrainAt(p.x,p.z)};showMarker();document.getElementById('hint').style.display='none';document.getElementById('found').disabled=!!settlement;let nearbyWater=0;for(let a=-3;a<=3;a+=1)for(let b=-3;b<=3;b+=1)if(terrainAt(p.x+a,p.z+b)<.2)nearbyWater++;const grade=selected.y>12?'Steep mountain terrain':selected.y>7?'Highland terrain':selected.y<.8?'Coastal or river lowland':'Open inland terrain';document.getElementById('selection').textContent=grade+' · '+selected.x.toFixed(1)+' km, '+selected.z.toFixed(1)+' km';document.getElementById('settlementinfo').textContent=(nearbyWater>7?'Good water access. ':'')+(selected.y>9?'Building here will be difficult. ':'')+'Found your first settlement at this location.'}
 function showMarker(){clearGroup(overlay);if(!selected)return;const g=new THREE.RingGeometry(.025,.04,32),m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffe4a1,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(selected.x,selected.y+.002,selected.z);overlay.add(m);const stem=new THREE.Mesh(new THREE.CylinderGeometry(.002,.002,.06,8),new THREE.MeshBasicMaterial({color:0xffe4a1}));stem.position.set(selected.x,selected.y+.035,selected.z);overlay.add(stem)}
 function foundSettlement(){
  if(!selected||settlement)return;
