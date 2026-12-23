@@ -130,7 +130,7 @@ async function loadHydrography(){
 function makeVegetation(){
  // North Carolina coastal-plain forests extend across inland uplands, not just
  // wet ground. Water proximity is deliberately NOT used as a tree-placement rule.
- const TREE_CAP=260000,SHRUB_CAP=85000;
+ const TREE_CAP=800000,SHRUB_CAP=180000;
  const trunkGeo=new THREE.CylinderGeometry(.0009,.00135,1,7);
  const pineGeo=new THREE.ConeGeometry(1,1,9);
  const canopyGeo=new THREE.IcosahedronGeometry(1,2);
@@ -150,7 +150,7 @@ function makeVegetation(){
   return clamp(broad*.48+patch*.34+detail*.18,0,1);
  };
  const cells=500,cell=WORLD/cells;
- for(let iz=0;iz<cells&&nt<TREE_CAP;iz++)for(let ix=0;ix<cells&&nt<TREE_CAP;ix++){
+ for(let iz=0;iz<cells;iz++)for(let ix=0;ix<cells;ix++){
   const gx=-HALF+(ix+.5)*cell,gz=-HALF+(iz+.5)*cell;
   const x=gx+(hash(ix*7.1,iz*3.7)-.5)*cell*.9;
   const z=gz+(hash(ix*2.9,iz*8.3)-.5)*cell*.9;
