@@ -239,6 +239,7 @@ function createTidalWaterMaterial(){
  material.onBeforeCompile=(shader,renderer)=>{
   baseCompile(shader,renderer);
   shader.uniforms.uTideSurface={value:60*.001485*5};
+  material.userData.tideUniform=shader.uniforms.uTideSurface;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float aTerrainHeight;\nvarying float vTerrainHeight;\nuniform float uTideSurface;');
   // createWaterMaterial has already expanded begin_vertex, so inject after its world-position assignment.
   const worldLine='vWaterWorld=(modelMatrix*vec4(transformed,1.0)).xyz;';
@@ -269,7 +270,7 @@ function makeWater(){
  const material=createTidalWaterMaterial();tidalWaterMaterial=material;material.userData.lowY=lowY;material.userData.highY=highY;const mesh=new THREE.Mesh(geo,material);mesh.userData.isWater=true;mesh.name='Tidal ocean and connected coastal floodplain';mesh.renderOrder=2;ground.add(mesh);
  console.info('Tidal ocean footprint:',{lowMeters,highMeters,wetCells:tail,grid:cols+'x'+rows,waterTriangles:p/3});
 }
-function updateTide(dt){if(!tidalWaterMaterial?.userData.waterShader)return;tidePhase=(tidePhase+dt*speed/2400)%1;const wave=.5-.5*Math.cos(tidePhase*Math.PI*2),low=tidalWaterMaterial.userData.lowY,high=tidalWaterMaterial.userData.highY;tidalWaterMaterial.userData.waterShader.uniforms.uTideSurface.value=low+(high-low)*wave}
+function updateTide(dt){if(!tidalWaterMaterial)return;tidePhase=(tidePhase+dt*speed/2400)%1;const wave=.5-.5*Math.cos(tidePhase*Math.PI*2),low=tidalWaterMaterial.userData.lowY,high=tidalWaterMaterial.userData.highY,uniform=tidalWaterMaterial.userData.tideUniform;if(uniform)uniform.value=low+(high-low)*wave;}
 async function makeRivers(){
  const source="https://3dhp.nationalmap.gov/arcgis/rest/services/usgs_3dhp_all/FeatureServer/50/query",fullWest=-78.56,fullEast=-77.52,fullSouth=33.81,fullNorth=34.67,west=fullWest+(fullEast-fullWest)*.07,east=fullEast-(fullEast-fullWest)/3+(fullEast-fullWest)*.07,south=fullSouth-(fullNorth-fullSouth)*.07,north=fullSouth+(fullNorth-fullSouth)*2/3-(fullNorth-fullSouth)*.07,centerLon=(west+east)/2,centerLat=(south+north)/2,scaleX=WORLD/((east-west)*111.32*Math.cos(centerLat*Math.PI/180)),scaleZ=WORLD/((north-south)*111.32),toWorld=([lon,lat])=>[-(lon-centerLon)*scaleX,(lat-centerLat)*scaleZ],bounds=JSON.stringify({xmin:west,ymin:south,xmax:east,ymax:north,spatialReference:{wkid:4326}}),riverMat=createWaterMaterial(0x397b82,.27),network=new THREE.Group();network.name="USGS 3DHP flowlines";network.userData.isWater=true;network.name="USGS 3DHP flowlines";ground.add(network);
  const riverCanvas=document.createElement("canvas");riverCanvas.width=4096;riverCanvas.height=4096;const riverCtx=riverCanvas.getContext("2d");riverCtx.strokeStyle="#fff";riverCtx.lineCap="round";riverCtx.lineJoin="round";
