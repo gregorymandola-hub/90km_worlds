@@ -239,7 +239,7 @@ function makeWater(){
  const step=.06,cols=Math.ceil(WORLD/step),rows=cols,count=cols*rows;
  const lowMeters=0,highMeters=10,lowY=lowMeters*.001485*5,highY=highMeters*.001485*5;
  const heights=new Float32Array(count),wet=new Uint8Array(count),queue=new Uint32Array(count);let head=0,tail=0;
- for(let ix=0;ix<cols;ix++)for(let iz=0;iz<rows;iz++){const id=ix*rows+iz,x=-HALF+(ix+.5)*step,z=-HALF+(iz+.5)*step,h=fastTerrainAt(x,z);heights[id]=h;if(h<=.001){wet[id]=1;queue[tail++]=id}}
+ for(let ix=0;ix<cols;ix++)for(let iz=0;iz<rows;iz++){const id=ix*rows+iz,x=-HALF+ix*step,z=-HALF+iz*step;const h1=fastTerrainAt(x,z),h2=fastTerrainAt(x+step,z),h3=fastTerrainAt(x+step,z+step),h4=fastTerrainAt(x,z+step);heights[id]=Math.max(h1,h2,h3,h4)}
  for(let ix=0;ix<cols;ix++)for(const iz of [0,rows-1]){const id=ix*rows+iz;if(!wet[id]&&heights[id]<=highY){wet[id]=1;queue[tail++]=id}}
  for(let iz=0;iz<rows;iz++)for(const ix of [0,cols-1]){const id=ix*rows+iz;if(!wet[id]&&heights[id]<=highY){wet[id]=1;queue[tail++]=id}}
  while(head<tail){const id=queue[head++],ix=Math.floor(id/rows),iz=id%rows;const visit=n=>{if(!wet[n]&&heights[n]<=highY){wet[n]=1;queue[tail++]=n}};if(ix>0)visit(id-rows);if(ix+1<cols)visit(id+rows);if(iz>0)visit(id-1);if(iz+1<rows)visit(id+1);if(ix>0&&iz>0)visit(id-rows-1);if(ix>0&&iz+1<rows)visit(id-rows+1);if(ix+1<cols&&iz>0)visit(id+rows-1);if(ix+1<cols&&iz+1<rows)visit(id+rows+1)}
@@ -280,9 +280,8 @@ async function makeRivers(){
   const length=Number(props.lengthkm??props.LENGTHKM??0),order=Number(props.streamorder??props.STREAMORDER??1);
   // Retain the mapped connected stream network, including tributaries and smaller channels.
   if(length>0&&length<.015)continue;
-  // Expand channels to cover the mapped low-lying sandy floodplain around each flowline.
-  // The same width drives both the visible river ribbon and its water-selection mask.
-  const maxHalfWidth=clamp(2.4+Math.max(0,order-1)*.55+Math.sqrt(Math.max(length,.02))*.07,2.5,5.0);
+  // Keep the mapped river channel at a realistic width; tidal expansion is handled by the ocean-connected flood mesh.
+  const maxHalfWidth=clamp(.12+Math.max(0,order-1)*.055+Math.sqrt(Math.max(length,.02))*.018,.12,.55);
   for(const path of paths){
    riverCtx.lineWidth=maxHalfWidth*2*4096/WORLD;riverCtx.beginPath();
    if(!path||path.length<2)continue;
