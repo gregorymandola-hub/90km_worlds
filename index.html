@@ -234,23 +234,6 @@ function createWaterMaterial(color,roughness=.28){
  };
  waterMaterials.push(material);return material;
 }
-function createTidalWaterMaterial(){
- const material=createWaterMaterial(0x315f70,.3),baseCompile=material.onBeforeCompile;
- material.onBeforeCompile=(shader,renderer)=>{
-  baseCompile(shader,renderer);
-  shader.uniforms.uTideSurface={value:60*.001485*5};
-  material.userData.tideUniform=shader.uniforms.uTideSurface;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float aTerrainHeight;\nvarying float vTerrainHeight;\nuniform float uTideSurface;');
-  // createWaterMaterial has already expanded begin_vertex, so inject after its world-position assignment.
-  const worldLine='vWaterWorld=(modelMatrix*vec4(transformed,1.0)).xyz;';
-  if(!shader.vertexShader.includes(worldLine))throw new Error('Tidal water shader could not find world-position insertion point');
-  shader.vertexShader=shader.vertexShader.replace(worldLine,worldLine+'\nvTerrainHeight=aTerrainHeight;\ntransformed.y=uTideSurface;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vTerrainHeight;\nuniform float uTideSurface;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','if(vTerrainHeight>uTideSurface+0.0005)discard;\n#include <color_fragment>');
- };
- material.customProgramCacheKey=()=> 'tidal-water-v2';
- return material;
-}
 function makeInlandWater(){if(!hydroMask)return;const water=[],cell=.04,w=4096,h=4096;for(let x=-HALF;x<HALF;x+=cell)for(let z=-HALF;z<HALF;z+=cell){const wx=x+cell/2,wz=z+cell/2,px=Math.round((1-(wx+HALF)/WORLD)*(w-1)),pz=Math.round((1-(wz+HALF)/WORLD)*(h-1));if(hydroMask[pz*w+px]){const y1=Math.max(.008,terrainAt(x,z)+.008),y2=Math.max(.008,terrainAt(x+cell,z)+.008),y3=Math.max(.008,terrainAt(x+cell,z+cell)+.008),y4=Math.max(.008,terrainAt(x,z+cell)+.008);water.push(x,y1,z,x+cell,y2,z,x+cell,y3,z+cell,x,y1,z,x+cell,y3,z+cell,x,y4,z+cell)}}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(water,3));wg.computeVertexNormals();const inland=new THREE.Mesh(wg,createWaterMaterial(0x397f83,.32));inland.userData.isWater=true;ground.add(inland)}
 function makeWater(){
  const step=.06,cols=Math.ceil(WORLD/step),rows=cols,count=cols*rows;
@@ -263,14 +246,26 @@ function makeWater(){
  const coastDistance=new Uint8Array(count);coastDistance.fill(255);const coastQueue=new Uint32Array(count);let ch=0,ct=0;
  for(let ix=0;ix<cols;ix++)for(let iz=0;iz<rows;iz++){const id=ix*rows+iz;if(!wet[id])continue;const edge=ix===0||iz===0||ix===cols-1||iz===rows-1||!wet[Math.max(0,ix-1)*rows+iz]||!wet[Math.min(cols-1,ix+1)*rows+iz]||!wet[ix*rows+Math.max(0,iz-1)]||!wet[ix*rows+Math.min(rows-1,iz+1)];if(edge){coastDistance[id]=0;coastQueue[ct++]=id}}
  while(ch<ct){const id=coastQueue[ch++],ix=Math.floor(id/rows),iz=id%rows,next=coastDistance[id]+1;if(next>24)continue;const visit=n=>{if(wet[n]&&coastDistance[n]>next){coastDistance[n]=next;coastQueue[ct++]=n}};if(ix>0)visit(id-rows);if(ix+1<cols)visit(id+rows);if(iz>0)visit(id-1);if(iz+1<rows)visit(id+1)}
- const vertexCount=(cols+1)*(rows+1),positions=new Float32Array(vertexCount*3),colors=new Float32Array(vertexCount*3),terrainHeights=new Float32Array(vertexCount),shallow=new THREE.Color(0x79c5bd),shelf=new THREE.Color(0x398e9c),deep=new THREE.Color(0x174b70);
- for(let ix=0;ix<=cols;ix++)for(let iz=0;iz<=rows;iz++){const vi=ix*(rows+1)+iz,k=vi*3,x=-HALF+ix*step,z=-HALF+iz*step;positions[k]=x;positions[k+1]=lowY;positions[k+2]=z;terrainHeights[vi]=fastTerrainAt(x,z);let distance=24;for(const ox of [-1,0])for(const oz of [-1,0]){const cx=ix+ox,cz=iz+oz;if(cx>=0&&cx<cols&&cz>=0&&cz<rows){const id=cx*rows+cz;if(wet[id])distance=Math.min(distance,coastDistance[id])}}const t=clamp(distance/18,0,1),color=shallow.clone().lerp(shelf,smooth(0,.42,t)).lerp(deep,smooth(.38,1,t)*.88);colors[k]=color.r;colors[k+1]=color.g;colors[k+2]=color.b}
- const indices=new Uint32Array(tail*6);let p=0;for(let ix=0;ix<cols;ix++)for(let iz=0;iz<rows;iz++){if(!wet[ix*rows+iz])continue;const a=ix*(rows+1)+iz,b=(ix+1)*(rows+1)+iz,c=b+1,d=a+1;indices[p++]=a;indices[p++]=b;indices[p++]=c;indices[p++]=a;indices[p++]=c;indices[p++]=d}
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3));geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geo.setAttribute('aTerrainHeight',new THREE.BufferAttribute(terrainHeights,1));geo.setIndex(new THREE.BufferAttribute(indices.slice(0,p),1));geo.computeVertexNormals();
- const material=createTidalWaterMaterial();tidalWaterMaterial=material;material.userData.lowY=lowY;material.userData.highY=highY;const mesh=new THREE.Mesh(geo,material);mesh.userData.isWater=true;mesh.name='Tidal ocean and connected coastal floodplain';mesh.renderOrder=2;ground.add(mesh);
- console.info('Tidal ocean footprint:',{lowMeters,highMeters,wetCells:tail,grid:cols+'x'+rows,waterTriangles:p/3});
+ const orderedCells=[];for(let id=0;id<count;id++)if(wet[id])orderedCells.push(id);orderedCells.sort((a,b)=>heights[a]-heights[b]);
+ const vertexCount=(cols+1)*(rows+1),positions=new Float32Array(vertexCount*3),colors=new Float32Array(vertexCount*3),shallow=new THREE.Color(0x79c5bd),shelf=new THREE.Color(0x398e9c),deep=new THREE.Color(0x174b70);
+ for(let ix=0;ix<=cols;ix++)for(let iz=0;iz<=rows;iz++){const vi=ix*(rows+1)+iz,k=vi*3,x=-HALF+ix*step,z=-HALF+iz*step;positions[k]=x;positions[k+1]=0;positions[k+2]=z;let distance=24;for(const ox of [-1,0])for(const oz of [-1,0]){const cx=ix+ox,cz=iz+oz;if(cx>=0&&cx<cols&&cz>=0&&cz<rows){const id=cx*rows+cz;if(wet[id])distance=Math.min(distance,coastDistance[id])}}const t=clamp(distance/18,0,1),color=shallow.clone().lerp(shelf,smooth(0,.42,t)).lerp(deep,smooth(.38,1,t)*.88);colors[k]=color.r;colors[k+1]=color.g;colors[k+2]=color.b}
+ const indices=new Uint32Array(orderedCells.length*6);let p=0;for(const id of orderedCells){const ix=Math.floor(id/rows),iz=id%rows,a=ix*(rows+1)+iz,b=(ix+1)*(rows+1)+iz,c=b+1,d=a+1;indices[p++]=a;indices[p++]=b;indices[p++]=c;indices[p++]=a;indices[p++]=c;indices[p++]=d}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3));geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geo.setIndex(new THREE.BufferAttribute(indices,1));geo.setDrawRange(0,0);
+ const material=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.28,metalness:0,clearcoat:.34,clearcoatRoughness:.24,ior:1.333,vertexColors:true,side:THREE.DoubleSide});
+ const mesh=new THREE.Mesh(geo,material);mesh.userData.isWater=true;mesh.name='Tidal ocean and connected coastal floodplain';mesh.renderOrder=2;ground.add(mesh);
+ tidalWaterMaterial=material;material.userData.lowY=lowY;material.userData.highY=highY;material.userData.tideMesh=mesh;material.userData.tideHeights=heights;material.userData.tideCells=orderedCells;
+ updateTide(0);
+ console.info('Tidal ocean footprint:',{lowMeters,highMeters,wetCells:orderedCells.length,grid:cols+'x'+rows});
 }
-function updateTide(dt){if(!tidalWaterMaterial)return;tidePhase=(tidePhase+dt*speed/2400)%1;const wave=.5-.5*Math.cos(tidePhase*Math.PI*2),low=tidalWaterMaterial.userData.lowY,high=tidalWaterMaterial.userData.highY,uniform=tidalWaterMaterial.userData.tideUniform;if(uniform)uniform.value=low+(high-low)*wave;}
+function updateTide(dt){
+ if(!tidalWaterMaterial)return;
+ tidePhase=(tidePhase+dt*speed/2400)%1;
+ const wave=.5-.5*Math.cos(tidePhase*Math.PI*2),low=tidalWaterMaterial.userData.lowY,high=tidalWaterMaterial.userData.highY,level=low+(high-low)*wave;
+ const mesh=tidalWaterMaterial.userData.tideMesh,heights=tidalWaterMaterial.userData.tideHeights,cells=tidalWaterMaterial.userData.tideCells;
+ mesh.position.y=level;
+ let lo=0,hi=cells.length;while(lo<hi){const mid=(lo+hi)>>1;if(heights[cells[mid]]<=level)lo=mid+1;else hi=mid}
+ mesh.geometry.setDrawRange(0,lo*6);
+}
 async function makeRivers(){
  const source="https://3dhp.nationalmap.gov/arcgis/rest/services/usgs_3dhp_all/FeatureServer/50/query",fullWest=-78.56,fullEast=-77.52,fullSouth=33.81,fullNorth=34.67,west=fullWest+(fullEast-fullWest)*.07,east=fullEast-(fullEast-fullWest)/3+(fullEast-fullWest)*.07,south=fullSouth-(fullNorth-fullSouth)*.07,north=fullSouth+(fullNorth-fullSouth)*2/3-(fullNorth-fullSouth)*.07,centerLon=(west+east)/2,centerLat=(south+north)/2,scaleX=WORLD/((east-west)*111.32*Math.cos(centerLat*Math.PI/180)),scaleZ=WORLD/((north-south)*111.32),toWorld=([lon,lat])=>[-(lon-centerLon)*scaleX,(lat-centerLat)*scaleZ],bounds=JSON.stringify({xmin:west,ymin:south,xmax:east,ymax:north,spatialReference:{wkid:4326}}),riverMat=createWaterMaterial(0x397b82,.27),network=new THREE.Group();network.name="USGS 3DHP flowlines";network.userData.isWater=true;network.name="USGS 3DHP flowlines";ground.add(network);
  const riverCanvas=document.createElement("canvas");riverCanvas.width=4096;riverCanvas.height=4096;const riverCtx=riverCanvas.getContext("2d");riverCtx.strokeStyle="#fff";riverCtx.lineCap="round";riverCtx.lineJoin="round";
