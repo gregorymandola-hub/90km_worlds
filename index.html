@@ -130,7 +130,7 @@ async function loadHydrography(){
 function makeVegetation(){
  // North Carolina coastal-plain forests extend across inland uplands, not just
  // wet ground. Water proximity is deliberately NOT used as a tree-placement rule.
- const TREE_CAP=800000,SHRUB_CAP=180000;
+ const TREE_CAP=300000,SHRUB_CAP=70000;
  const trunkGeo=new THREE.CylinderGeometry(.0009,.00135,1,7);
  const pineGeo=new THREE.ConeGeometry(1,1,9);
  const canopyGeo=new THREE.IcosahedronGeometry(1,2);
@@ -149,7 +149,7 @@ function makeVegetation(){
   // Broad pine-forest matrix with irregular hardwood patches and occasional openings.
   return clamp(broad*.48+patch*.34+detail*.18,0,1);
  };
- const cells=500,cell=WORLD/cells;
+ const cells=420,cell=WORLD/cells;
  for(let iz=0;iz<cells;iz++)for(let ix=0;ix<cells;ix++){
   const gx=-HALF+(ix+.5)*cell,gz=-HALF+(iz+.5)*cell;
   const x=gx+(hash(ix*7.1,iz*3.7)-.5)*cell*.9;
@@ -160,9 +160,9 @@ function makeVegetation(){
   if(h<.0018)continue;
   const f=forest(x,z);
   const clearing=noise(x*.72+91,z*.72-37);
-  const density=.68+f*.29;
+  const density=.76+f*.22;
   if(hash(ix*11.3,iz*13.7)>density||clearing<.055)continue;
-  const count=2+(f>.35?1:0)+(f>.58?1:0)+(f>.76&&hash(ix*53,iz*17)>.35?1:0);
+  const count=1+(f>.42&&hash(ix*53,iz*17)>.38?1:0);
   for(let k=0;k<count&&nt<TREE_CAP;k++){
    const tx=x+(hash(ix*17+k*3.1,iz*29+k*7.7)-.5)*cell*1.3;
    const tz=z+(hash(ix*23+k*5.3,iz*41+k*2.9)-.5)*cell*1.3;
@@ -239,7 +239,7 @@ function makeWater(){
  // Flood the actual connected coastal plain from the ocean-facing map edges.
  // The boundary seeds matter: narrow inlets can be missed by a coarse ocean mask.
  const step=.06,cols=Math.ceil(WORLD/step),rows=cols,count=cols*rows;
- const seaLevelMeters=30.0,seaY=seaLevelMeters*.001485*5.0;
+ const seaLevelMeters=60.0,seaY=seaLevelMeters*.001485*5.0;
  const heights=new Float32Array(count),wet=new Uint8Array(count),queue=new Uint32Array(count);
  let head=0,tail=0;
  for(let ix=0;ix<cols;ix++)for(let iz=0;iz<rows;iz++){
